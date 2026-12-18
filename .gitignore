@@ -47,6 +47,6 @@ psdz/
 *.log
 backups/
 
-## Private ECU key material (supplied locally / by CI, never committed)
+## Private ECU key material (decrypted from the committed .gpg files; never commit the .xml)
 tests/BmwCoder.DmeFlasher.Tests/authentication-keys.xml
 tests/BmwCoder.DmeFlasher.Tests/ncod-sig-keys.xml

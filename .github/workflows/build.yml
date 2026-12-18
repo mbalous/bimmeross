@@ -34,6 +34,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # The ECU key XMLs are committed only as AES-256 gpg files; the passphrase is the
+      # KEYS_PASSPHRASE repository secret (not available to PRs from forks).
+      - name: Decrypt private test keys
+        shell: bash
+        env:
+          KEYS_PASSPHRASE: ${{ secrets.KEYS_PASSPHRASE }}
+        run: |
+          if [ -z "$KEYS_PASSPHRASE" ]; then
+            echo "::warning::KEYS_PASSPHRASE secret is not available; captured-signature tests will fail."
+          else
+            scripts/test-keys.sh decrypt
+          fi
+
       - name: Restore
         run: dotnet restore BmwCoder.slnx
 
