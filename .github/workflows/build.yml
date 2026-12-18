@@ -7,22 +7,54 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
             10.0.x
-            8.0.x
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Test libraries and TUI
-        run: dotnet test BmwCoder.slnx -c Release --verbosity quiet
+
+      - name: Restore
+        run: dotnet restore BmwCoder.slnx
+
+      - name: Build solution
+        run: dotnet build BmwCoder.slnx -c Release --no-restore
+
+      # Runs every test project referenced by the solution (all of /tests/ in BmwCoder.slnx).
+      # Each project writes its own .trx file to artifacts\test-results.
+      - name: Test solution
+        run: >
+          dotnet test BmwCoder.slnx -c Release --no-build
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory artifacts\test-results
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: artifacts\test-results\
+          if-no-files-found: warn
+
       - name: Publish TUI
         run: dotnet publish src\BmwCoder.Tui\BmwCoder.Tui.csproj -c Release -r win-x64 --self-contained false -o artifacts\tui
       - name: Publish JSON CLI
@@ -30,4 +62,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: bimmeross-readonly-preview-win-x64
-          path: artifacts\
+          path: |
+            artifacts\tui\
+            artifacts\cli\
