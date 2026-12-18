@@ -50,20 +50,66 @@ public sealed class SecurityAccessTests
     }
 
     [TestMethod]
-    public async Task StubAuthorizersThrowNotSupported()
+    public async Task CodingAndProgrammingAuthorizationsUnlockTheExpectedLevel()
     {
-        await Assert.ThrowsExceptionAsync<NotSupportedException>(
-            () => new UnimplementedSecurityAccessKeyProvider().ComputeKeyAsync(SecurityAccessLevel.Programming, new byte[] { 1 }, default));
-        await Assert.ThrowsExceptionAsync<NotSupportedException>(
-            () => new StubProgrammingSessionAuthorization().AuthorizeAsync(default));
-        await Assert.ThrowsExceptionAsync<NotSupportedException>(
-            () => new StubCodingSessionAuthorization().AuthorizeAsync(default));
+        var seenLevels = new List<SecurityAccessLevel>();
+        var client = new SecurityAccessClient(new FakeUds((ecu, pdu) =>
+        {
+            byte sub = pdu[1];
+            return sub is 0x01 or 0x11
+                ? UdsResponse.FromPdu(ecu, [0x67, sub, 0xDE, 0xAD])
+                : UdsResponse.FromPdu(ecu, [0x67, sub]);
+        }), new RecordingKeyProvider(seenLevels));
+
+        await new SecurityAccessCodingAuthorization(client).AuthorizeAsync(default);
+        await new SecurityAccessProgrammingAuthorization(client).AuthorizeAsync(default);
+
+        CollectionAssert.AreEqual(new[] { SecurityAccessLevel.Coding, SecurityAccessLevel.Programming }, seenLevels);
+    }
+
+    [TestMethod]
+    public async Task XmlSecurityAccessKeyProviderDelegatesToTheResponseGenerator()
+    {
+        var generator = new RecordingResponseGenerator();
+        var provider = new XmlSecurityAccessKeyProvider(generator, "00001A83", "00001A90");
+
+        byte[] key = await provider.ComputeKeyAsync(SecurityAccessLevel.Coding, new byte[] { 0x11, 0x22 }, default);
+
+        CollectionAssert.AreEqual(new byte[] { 0xAB }, key);
+        Assert.AreEqual("00001A83", generator.ActiveBootloaderId);
+        Assert.AreEqual("00001A90", generator.KeyBootloaderId);
+        CollectionAssert.AreEqual(new byte[] { 0x11, 0x22 }, generator.Seed);
     }
 
     private sealed class FixedKeyProvider(byte[] key) : ISecurityAccessKeyProvider
     {
         public Task<byte[]> ComputeKeyAsync(SecurityAccessLevel level, ReadOnlyMemory<byte> seed,
             CancellationToken cancellationToken) => Task.FromResult(key.ToArray());
+    }
+
+    private sealed class RecordingKeyProvider(List<SecurityAccessLevel> seenLevels) : ISecurityAccessKeyProvider
+    {
+        public Task<byte[]> ComputeKeyAsync(SecurityAccessLevel level, ReadOnlyMemory<byte> seed,
+            CancellationToken cancellationToken)
+        {
+            seenLevels.Add(level);
+            return Task.FromResult(new byte[] { 0xAA });
+        }
+    }
+
+    private sealed class RecordingResponseGenerator : ISecurityResponseGenerator
+    {
+        public string? ActiveBootloaderId { get; private set; }
+        public string? KeyBootloaderId { get; private set; }
+        public byte[]? Seed { get; private set; }
+
+        public byte[] GenerateResponse(string activeBootloaderId, ReadOnlySpan<byte> seed, string? keyBootloaderId = null)
+        {
+            ActiveBootloaderId = activeBootloaderId;
+            KeyBootloaderId = keyBootloaderId;
+            Seed = seed.ToArray();
+            return [0xAB];
+        }
     }
 
     private sealed class FakeUds(Func<byte, byte[], UdsResponse> handler) : IUdsClient

@@ -12,11 +12,16 @@ namespace BmwCoder.DmeFlasher.Coding;
 /// mirroring how the Python script imports them from <c>generate_security_response.py</c>; only the
 /// AES key used to unwrap encrypted XML key records and the signed-input layout differ.
 /// </remarks>
-public sealed class XmlCodingSignatureGenerator(string xmlPath) : ICodingSignatureGenerator
+public sealed class XmlCodingSignatureGenerator : ICodingSignatureGenerator
 {
     private static readonly byte[] NcodXmlAesKey = Convert.FromHexString("D6E333C540863829C622B439B7D9A6C6");
 
-    private readonly string _xmlPath = xmlPath ?? throw new ArgumentNullException(nameof(xmlPath));
+    private readonly string _xmlPath;
+
+    public XmlCodingSignatureGenerator(string xmlPath)
+    {
+        _xmlPath = xmlPath ?? throw new ArgumentNullException(nameof(xmlPath));
+    }
 
     /// <inheritdoc />
     public byte[] GenerateSignature(
