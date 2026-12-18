@@ -113,4 +113,42 @@ public class HsfzConnectionTests
         Assert.IsFalse(connection.IsConnected);
         await server;
     }
+
+    [TestMethod]
+    public async Task ResponseWindowRestartsOnIntermediateButNotOnGatewayAck()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        async Task ServerAsync()
+        {
+            using var client = await listener.AcceptTcpClientAsync(deadline.Token);
+            using var stream = client.GetStream();
+            await stream.ReadExactlyAsync(new byte[10], deadline.Token);
+            await stream.WriteAsync(new HsfzFrame(0xF4, [], 0x63, HsfzFrame.ControlAcknowledgeTransfer).ToByteArray(), deadline.Token);
+            var pending = new HsfzFrame(0xF4, [0x7F, 0x3E, 0x78], 0x63).ToByteArray();
+            for (int i = 0; i < 3; i++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(400), deadline.Token);
+                await stream.WriteAsync(pending, deadline.Token);
+            }
+            await stream.WriteAsync(new HsfzFrame(0xF4, [0x7E, 0x00], 0x63).ToByteArray(), deadline.Token);
+        }
+
+        var server = ServerAsync();
+        using var connection = new HsfzConnection { Timeout = TimeSpan.FromSeconds(5) };
+        await connection.ConnectAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port, deadline.Token);
+        int intermediateCount = 0;
+        var response = await connection.SendWithResponseWindowAsync(new HsfzFrame(0x63, [0x3E, 0]),
+            TimeSpan.FromSeconds(1), deadline.Token, frame =>
+            {
+                if (!frame.Payload.AsSpan().SequenceEqual(new byte[] { 0x7F, 0x3E, 0x78 }))
+                    return false;
+                intermediateCount++;
+                return true;
+            });
+        Assert.AreEqual(3, intermediateCount);
+        CollectionAssert.AreEqual(new byte[] { 0x7E, 0 }, response.Payload);
+        await server;
+    }
 }

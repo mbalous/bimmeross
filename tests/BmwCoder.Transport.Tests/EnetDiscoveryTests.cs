@@ -47,4 +47,29 @@ public sealed class EnetDiscoveryTests
         Assert.AreEqual(IPAddress.Parse("169.254.255.255"),
             EnetDiscovery.BroadcastFor(IPAddress.Parse("169.254.1.1"), IPAddress.Parse("255.255.0.0")));
     }
+
+    [TestMethod]
+    public void ParseIdentificationDecodesBmwGatewayFieldsAndToleratesPartialPayloads()
+    {
+        byte[] payload = "DIAGADR10BMWMAC001122334455BMWVINWBS00000000000001"u8.ToArray();
+        byte[] frame = [0, 0, 0, (byte)payload.Length, 0, 0x11, .. payload];
+        var gateway = EnetDiscovery.ParseIdentification(frame, IPAddress.Parse("169.254.64.104"));
+        Assert.AreEqual("10", gateway.DiagAddress);
+        Assert.AreEqual("001122334455", gateway.MacAddress);
+        Assert.AreEqual("WBS00000000000001", gateway.Vin);
+
+        byte[] minimal = [0, 0, 0, 1, 0, 0x11, 0x42];
+        var unknown = EnetDiscovery.ParseIdentification(minimal, IPAddress.Loopback);
+        Assert.AreEqual("42", unknown.IdentificationHex);
+        Assert.IsNull(unknown.DiagAddress);
+        Assert.IsNull(unknown.MacAddress);
+        Assert.IsNull(unknown.Vin);
+
+        byte[] truncated = "DIAGADR10BMWVINWBS123"u8.ToArray();
+        byte[] truncatedFrame = [0, 0, 0, (byte)truncated.Length, 0, 0x11, .. truncated];
+        var partial = EnetDiscovery.ParseIdentification(truncatedFrame, IPAddress.Loopback);
+        Assert.AreEqual("10", partial.DiagAddress);
+        Assert.IsNull(partial.MacAddress);
+        Assert.IsNull(partial.Vin);
+    }
 }

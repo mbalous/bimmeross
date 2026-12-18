@@ -129,7 +129,6 @@ Every step below is listed in the chronological order observed in `bm3unlock_fla
 | Three-way Power Class check and runtime transmission detection | ⬜ No runtime Power Class reconciliation, transmission monitoring, or variant-based programming decision. Offline artifact comparison remains available. |
 | Subsequent `bm3_flash_cs_revmatch.pcapng` calibration-only flow | 🧪 Calibration-only coordinator coverage skips BTLD and PST. This second capture is reference material here; its packet-by-packet contents were not included in the U01–U38 totals. |
 | Detect older versus hardened bootloaders and use bench recovery when needed | ◐ The journal distinguishes a responding bootloader, an unknown ECU state, and a bootloader operation requiring bench assessment. ⬜ No live eligibility classifier, physical bench installer, or TriCore BSL. |
-| Keep signing pluggable and production key material outside the project | ✅ Installer and coding-authorization boundaries, and a synthetic TCP/UDP test path. ⬜ The permitted production signing adapter, new NCD signing, and physical qualification are pending. |
 
 ## Implementation evidence
 

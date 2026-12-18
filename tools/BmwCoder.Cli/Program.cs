@@ -17,6 +17,9 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length > 0 && args[0].Equals("dme", StringComparison.OrdinalIgnoreCase))
+            return await DmeCommand.RunAsync(args[1..]).ConfigureAwait(false);
+
         CliArgs parsed;
         try
         {
@@ -160,7 +163,14 @@ public static class Program
                     TimeSpan.FromMilliseconds(parsed.TimeoutMs)).ConfigureAwait(false);
                 WriteOut(parsed.Human, JsonEnvelope.Ok(parsed.Command, new
                 {
-                    gateways = found.Gateways.Select(g => new { host = g.Address.ToString(), port = 6801 }),
+                    gateways = found.Gateways.Select(g => new
+                    {
+                        host = g.Address.ToString(),
+                        port = 6801,
+                        diag_addr = g.DiagAddress,
+                        mac = g.MacAddress,
+                        vin = g.Vin
+                    }),
                     local_ip = network.Address.ToString()
                 }, found.Warnings));
                 return 0;

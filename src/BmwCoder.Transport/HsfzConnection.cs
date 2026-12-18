@@ -70,6 +70,41 @@ public sealed class HsfzConnection : IHsfzConnection
 
     public async Task<HsfzFrame> SendAsync(HsfzFrame request, CancellationToken cancellationToken = default,
         Func<HsfzFrame, bool>? acceptResponse = null)
+        => await SendCoreAsync(request, cancellationToken, acceptResponse, null).ConfigureAwait(false);
+
+    /// <summary>Send one functional request and observe addressed diagnostic responses until the deadline.</summary>
+    public async Task ObserveFunctionalResponsesAsync(HsfzFrame request, Action<HsfzFrame> observe,
+        CancellationToken cancellationToken = default)
+    {
+        if (request.TargetAddress != 0xDF || request.ControlWord != HsfzFrame.ControlDiagnosticReqRes)
+            throw new ArgumentException("Expected a functional diagnostic request.", nameof(request));
+        ArgumentNullException.ThrowIfNull(observe);
+        try
+        {
+            await SendCoreAsync(request, cancellationToken, frame =>
+            {
+                observe(frame);
+                return false;
+            }, null, functional: true).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // End of collection. The caller must report any missing ECU outcomes separately.
+        }
+    }
+
+    /// <summary>Apply a response window that restarts on a correlated intermediate response, inside the connection timeout.</summary>
+    public Task<HsfzFrame> SendWithResponseWindowAsync(HsfzFrame request, TimeSpan responseWindow,
+        CancellationToken cancellationToken, Func<HsfzFrame, bool> isIntermediateResponse)
+    {
+        if (responseWindow <= TimeSpan.Zero || responseWindow > Timeout)
+            throw new ArgumentOutOfRangeException(nameof(responseWindow));
+        ArgumentNullException.ThrowIfNull(isIntermediateResponse);
+        return SendCoreAsync(request, cancellationToken, frame => !isIntermediateResponse(frame), responseWindow);
+    }
+
+    private async Task<HsfzFrame> SendCoreAsync(HsfzFrame request, CancellationToken cancellationToken,
+        Func<HsfzFrame, bool>? acceptResponse, TimeSpan? responseWindow, bool functional = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -88,10 +123,15 @@ public sealed class HsfzConnection : IHsfzConnection
             await _stream.WriteAsync(wireBytes, linkedCts.Token).ConfigureAwait(false);
             await _stream.FlushAsync(linkedCts.Token).ConfigureAwait(false);
 
+            using var responseCts = responseWindow.HasValue ? CancellationTokenSource.CreateLinkedTokenSource(linkedCts.Token) : null;
+            if (responseWindow.HasValue)
+                responseCts!.CancelAfter(responseWindow.Value);
+            var readToken = responseCts?.Token ?? linkedCts.Token;
+
             // Read response loop: gateway may send 0x0002 (acknowledge_transfer), followed by 0x0001 (response)
             while (true)
             {
-                HsfzFrame responseFrame = await ReadFrameAsync(_stream, linkedCts.Token).ConfigureAwait(false);
+                HsfzFrame responseFrame = await ReadFrameAsync(_stream, readToken).ConfigureAwait(false);
 
                 // If this is an echo/ack packet (0x0002), continue reading the actual diagnostic response
                 if (responseFrame.ControlWord == HsfzFrame.ControlAcknowledgeTransfer)
@@ -105,7 +145,8 @@ public sealed class HsfzConnection : IHsfzConnection
                         $"Gateway returned HSFZ control 0x{responseFrame.ControlWord:X4} for ECU 0x{request.TargetAddress:X2}; expected a diagnostic response.");
                 }
 
-                if (responseFrame.SourceAddress != request.TargetAddress ||
+                if ((!functional && responseFrame.SourceAddress != request.TargetAddress) ||
+                    (functional && responseFrame.SourceAddress is 0 or 0xDF or HsfzFrame.DefaultTesterAddress) ||
                     responseFrame.TargetAddress != request.SourceAddress)
                 {
                     _logger.LogDebug("Ignoring unrelated HSFZ response: {Frame}", responseFrame);
@@ -119,6 +160,8 @@ public sealed class HsfzConnection : IHsfzConnection
 
                 if (acceptResponse == null || acceptResponse(responseFrame))
                     return responseFrame;
+                if (responseWindow.HasValue)
+                    responseCts!.CancelAfter(responseWindow.Value);
                 _logger.LogDebug("Waiting for final diagnostic response after intermediate frame: {Frame}", responseFrame);
             }
         }
@@ -126,7 +169,8 @@ public sealed class HsfzConnection : IHsfzConnection
         {
             Close();
             cancellationToken.ThrowIfCancellationRequested();
-            throw new TimeoutException($"HSFZ request timed out after {Timeout.TotalSeconds}s.");
+            throw new TimeoutException(responseWindow.HasValue ? "HSFZ response window or overall deadline expired."
+                : $"HSFZ request timed out after {Timeout.TotalSeconds}s.");
         }
         catch (Exception ex) when (ex is IOException or SocketException)
         {

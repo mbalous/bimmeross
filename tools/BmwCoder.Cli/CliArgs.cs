@@ -34,7 +34,7 @@ public sealed class CliArgs
     {
         if (args.Length == 0 || args[0].StartsWith('-'))
         {
-            throw new CliUsageException("Missing command. Expected read-coding, decode, caf, gateways, discover, vin, read, dump, info, raw, or scan.");
+            throw new CliUsageException("Missing command. Expected read-coding, decode, caf, gateways, discover, vin, read, dump, info, raw, scan, or dme.");
         }
 
         string command = args[0].ToLowerInvariant();
