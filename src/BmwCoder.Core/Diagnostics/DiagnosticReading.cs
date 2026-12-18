@@ -118,20 +118,23 @@ public static class DiagnosticDecoder
                     1 => "Default (0x01)",
                     2 => "Programming (0x02)",
                     3 => "Extended (0x03)",
+                    0x41 => "Coding (0x41)",
+                    0x42 => "SWT (0x42)",
                     _ => $"0x{payload[0]:X2}"
                 };
                 reading.Values["Full session state (hex)"] = Convert.ToHexString(payload);
                 break;
             case 0xF101:
-                if (payload.Length < 17 || payload[0] != 1 || payload[1] != 1 ||
-                    payload.Length != 17 + 8 * BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2)))
-                    throw new FormatException("Unrecognized SVK layout; raw data is preserved.");
-                for (int offset = 17; offset < payload.Length; offset += 8)
+                var svk = SoftwareVersionKey.Read(payload);
+                reading.Values["Operating state"] = svk.State switch
                 {
-                    reading.Software.Add(new SoftwareComponent(payload[offset],
-                        Convert.ToHexString(payload.AsSpan(offset + 1, 4)),
-                        $"{payload[offset + 5]}.{payload[offset + 6]}.{payload[offset + 7]}"));
-                }
+                    1 => "Application",
+                    2 => "Bootloader",
+                    _ => $"Unknown (0x{svk.State:X2})"
+                };
+                foreach (var item in svk.Entries)
+                    reading.Software.Add(new SoftwareComponent(item.ProcessClass, item.Id,
+                        $"{item.Major}.{item.Minor}.{item.Patch}"));
                 reading.Warnings.Add("SVK layout follows the observed DME response; exact ECU variant and stock software status are not verified.");
                 break;
         }

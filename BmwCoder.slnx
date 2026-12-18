@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/BmwCoder.Coding/BmwCoder.Coding.csproj" />
     <Project Path="src/BmwCoder.Core/BmwCoder.Core.csproj" />
+    <Project Path="src/BmwCoder.DmeFlasher/BmwCoder.DmeFlasher.csproj" />
     <Project Path="src/BmwCoder.Psdz/BmwCoder.Psdz.csproj" />
     <Project Path="src/BmwCoder.Transport/BmwCoder.Transport.csproj" />
     <Project Path="src/BmwCoder.Tui/BmwCoder.Tui.csproj" />
@@ -9,6 +10,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/BmwCoder.Coding.Tests/BmwCoder.Coding.Tests.csproj" />
+    <Project Path="tests/BmwCoder.DmeFlasher.Tests/BmwCoder.DmeFlasher.Tests.csproj" />
     <Project Path="tests/BmwCoder.Psdz.Tests/BmwCoder.Psdz.Tests.csproj" />
     <Project Path="tests/BmwCoder.Transport.Tests/BmwCoder.Transport.Tests.csproj" />
     <Project Path="tests/BmwCoder.Uds.Tests/BmwCoder.Uds.Tests.csproj" />

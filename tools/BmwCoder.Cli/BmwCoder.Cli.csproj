@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BmwCoder.Core\BmwCoder.Core.csproj" />
+    <ProjectReference Include="..\..\src\BmwCoder.DmeFlasher\BmwCoder.DmeFlasher.csproj" />
     <ProjectReference Include="..\..\src\BmwCoder.Psdz\BmwCoder.Psdz.csproj" />
     <ProjectReference Include="..\..\src\BmwCoder.Transport\BmwCoder.Transport.csproj" />
     <ProjectReference Include="..\..\src\BmwCoder.Uds\BmwCoder.Uds.csproj" />
