@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\tools\BmwCoder.Cli\BmwCoder.Cli.csproj" />
+    <ProjectReference Include="..\..\tools\DmeFlasher.Cli\DmeFlasher.Cli.csproj" />
   </ItemGroup>
 
 </Project>

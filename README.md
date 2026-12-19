@@ -282,6 +282,28 @@ bmwcoder dme capabilities
   rejected verification or coding, individual cleanup failures, and stale or
   changed identity evidence. This installer is part of the test project only.
 
+#### `dmeflasher` command line and tab completion
+
+`tools/DmeFlasher.Cli` builds `dmeflasher`, a [System.CommandLine](https://www.nuget.org/packages/System.CommandLine)
+front end for the same DME commands as `bmwcoder dme ...` (without the `dme` prefix):
+
+```bash
+dotnet build tools/DmeFlasher.Cli
+dmeflasher --help
+dmeflasher inventory --host 169.254.16.17
+dmeflasher package inspect --xml pkg.xml --bin pkg.bin
+```
+
+Parsing, help and option validation come from System.CommandLine. Execution, the `bmwcoder/1` JSON envelope
+and the handler error codes are the existing ones. Usage errors are printed as a `USAGE` JSON envelope on
+stderr with exit code 2.
+
+Tab completion uses [dotnet-suggest](https://www.nuget.org/packages/dotnet-suggest), which asks the app for
+completions through the `[suggest]` directive. It completes commands, option names and fixed choices such as
+`--programming-status` and `--level`. `scripts/setup-dotnet-suggest.sh` shows the steps without changing
+anything; `--apply` installs the global tool and registers the built executable. Add the shell hook to your own
+profile (`eval "$(dotnet-suggest script bash)"`, or `zsh` / `powershell`). Re-register after publishing to a new path.
+
 #### MEVD17.2.G maintenance
 
 `bmwcoder dme help` lists the nine standalone `dme maintenance` actions.
