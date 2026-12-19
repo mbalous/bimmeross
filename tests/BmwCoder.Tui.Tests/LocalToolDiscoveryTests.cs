@@ -53,8 +53,8 @@ public sealed class LocalToolDiscoveryTests
             Assert.AreEqual("", found.PsdzData);
             Assert.AreEqual("", found.Java);
             Assert.AreEqual("", found.Esys);
-            Assert.ThrowsException<FormatException>(() => LocalToolsDialog.ValidatePaths("", data, "", "", "F020"));
-            Assert.ThrowsException<FormatException>(() => LocalToolsDialog.ValidatePaths("", "", "", "", "F_TEST"));
+            Assert.ThrowsExactly<FormatException>(() => LocalToolsDialog.ValidatePaths("", data, "", "", "F020"));
+            Assert.ThrowsExactly<FormatException>(() => LocalToolsDialog.ValidatePaths("", "", "", "", "F_TEST"));
             LocalToolsDialog.ValidatePaths("", "", "", "", "F020");
 
             Java(java, "17.0.1", 0x8664);

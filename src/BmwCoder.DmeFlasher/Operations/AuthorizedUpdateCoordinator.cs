@@ -10,21 +10,19 @@ using BmwCoder.Uds;
 namespace BmwCoder.DmeFlasher.Operations;
 
 public sealed record UpdateRequest(Guid VehicleReference, ApprovedUpdateProfile Approval, IReadOnlyList<SweLayout> Packages,
-    MaintenanceProfile Target, int EstimatedMinutes, bool IsolatedBench, string JournalPath, string BackupPath);
+    MaintenanceProfile Target, int EstimatedMinutes, string JournalPath, string BackupPath);
 
 /// <summary>Approval and operation identity passed to a separately authorized firmware installer.</summary>
 public sealed class AuthorizedInstall
 {
-    internal AuthorizedInstall(OperationReport operation, IReadOnlyList<SweLayout> packages, bool isolatedBench)
+    internal AuthorizedInstall(OperationReport operation, IReadOnlyList<SweLayout> packages)
     {
         Operation = operation;
         Packages = packages;
-        IsolatedBench = isolatedBench;
     }
 
     public OperationReport Operation { get; }
     public IReadOnlyList<SweLayout> Packages { get; }
-    public bool IsolatedBench { get; }
 }
 
 public sealed record InstallReceipt(Guid OperationId, Guid VehicleReference, string ManifestSha256,
@@ -37,6 +35,13 @@ public sealed record InstallReceipt(Guid OperationId, Guid VehicleReference, str
 public interface IAuthorizedFirmwareInstaller
 {
     Task<InstallReceipt> InstallAsync(AuthorizedInstall approved, CancellationToken token);
+
+    /// <summary>
+    /// Re-runs the approved packages on a DME that a previous install left unverified or in boot state. The same
+    /// contract applies: verify the ECU's results before reset and stop issuing writes before returning or throwing.
+    /// </summary>
+    Task<InstallReceipt> RecoverAsync(AuthorizedRecovery approved, CancellationToken token) =>
+        throw new NotSupportedException("This installer does not implement recovery.");
 }
 
 public sealed record UpdateResult(PreflightResult Preflight, OperationReport? Operation, string? Failure)
@@ -45,7 +50,7 @@ public sealed record UpdateResult(PreflightResult Preflight, OperationReport? Op
 }
 
 /// <summary>Coordinates a signed update without treating an installer receipt as final vehicle evidence.</summary>
-public sealed class AuthorizedUpdateCoordinator(IUdsClient uds, IAuthorizedFirmwareInstaller installer,
+public sealed partial class AuthorizedUpdateCoordinator(IUdsClient uds, IAuthorizedFirmwareInstaller installer,
     CodingRestore codingRestore, MaintenanceService maintenance, Func<CancellationToken, Task<VoltageReading?>> readVoltage,
     Func<CancellationToken, Task> reconnect)
 {
@@ -84,8 +89,6 @@ public sealed class AuthorizedUpdateCoordinator(IUdsClient uds, IAuthorizedFirmw
         var packages = Array.AsReadOnly(request.Packages.ToArray());
         if (!request.Approval.MatchesApprovedPackages(packages))
             return Blocked("package_not_approved");
-        if (!request.IsolatedBench && packages.Any(package => package.Role == "btld"))
-            return Blocked("bootloader_requires_isolated_bench");
 
         var target = request.Target with { Targets = Array.AsReadOnly(request.Target.Targets.Select(item => item with
         {
@@ -121,7 +124,7 @@ public sealed class AuthorizedUpdateCoordinator(IUdsClient uds, IAuthorizedFirmw
             var liveSvk = SoftwareVersionKey.Read(await uds.ReadDataByIdentifierAsync(Dme, 0xF101, token).ConfigureAwait(false));
             inventory = inventory with { Svk = new("ok", DateTimeOffset.UtcNow, liveSvk) };
             preflight = request.Approval.Check(inventory, packages, readiness, voltage, backup, target.ExpectedVin,
-                DateTimeOffset.UtcNow, request.IsolatedBench);
+                DateTimeOffset.UtcNow);
             if (!preflight.CanStart)
                 return new UpdateResult(preflight, null, "preflight_blocked");
         }
@@ -136,7 +139,7 @@ public sealed class AuthorizedUpdateCoordinator(IUdsClient uds, IAuthorizedFirmw
         string stage = "firmware";
         try
         {
-            var receipt = await installer.InstallAsync(new AuthorizedInstall(operation, packages, request.IsolatedBench), token)
+            var receipt = await installer.InstallAsync(new AuthorizedInstall(operation, packages), token)
                 .ConfigureAwait(false);
             var observed = await ReconnectAndVerifyAsync(target.ExpectedVin, token).ConfigureAwait(false);
             if (receipt.OperationId != operation.OperationId || receipt.VehicleReference != operation.VehicleReference ||

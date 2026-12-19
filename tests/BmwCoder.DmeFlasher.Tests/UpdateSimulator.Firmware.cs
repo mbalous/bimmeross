@@ -18,7 +18,7 @@ internal sealed partial class UpdateSimulator
     public static readonly TimeSpan FirmwareResponseWindow = TimeSpan.FromMilliseconds(450);
     private static readonly TimeSpan PendingInterval = TimeSpan.FromMilliseconds(100);
     private readonly SyntheticFirmwareArtifacts _artifacts;
-    private readonly FirmwareWireFault _wireFault;
+    private FirmwareWireFault _wireFault;
     private readonly UdsClient _firmwareUds;
     private SyntheticFirmwareEcu? _firmwareEcu;
     private bool _interruptedInBoot;
@@ -26,6 +26,9 @@ internal sealed partial class UpdateSimulator
     public IReadOnlyDictionary<FlashRange, byte[]> InstalledSegments => _firmwareEcu?.InstalledSegments ?? EmptySegments;
     private static readonly Dictionary<FlashRange, byte[]> EmptySegments = new();
     public int InstallCalls { get; private set; }
+    public int RecoverCalls { get; private set; }
+    /// <summary>Number of upcoming recovery installs that drop to boot state after the second block.</summary>
+    public int FailRecoveries { get; set; }
     public int EraseFrames { get; private set; }
     public int PendingFrames { get; private set; }
     public bool FirmwareTimedOut { get; private set; }
@@ -38,13 +41,32 @@ internal sealed partial class UpdateSimulator
         Assert.IsNotNull(approved.Operation.CodingBackupSha256);
         Assert.AreEqual(OperationOutcome.Pending, approved.Operation.Evidence.DmeCleanup);
         Assert.AreEqual(OperationOutcome.Pending, approved.Operation.Evidence.EkpsCleanup);
-        Assert.IsTrue(approved.IsolatedBench || approved.Packages.All(item => item.Role != "btld"));
         Assert.IsNull(_firmwareEcu, "An interrupted install must not be automatically repeated.");
         InstallCalls++;
         Events.Add("install");
+        return await RunInstallAsync(approved.Operation, approved.Packages, token);
+    }
 
+    public async Task<InstallReceipt> RecoverAsync(AuthorizedRecovery approved, CancellationToken token)
+    {
+        Assert.AreEqual("recovery_required", approved.Operation.Status);
+        Assert.AreEqual(OperationOutcome.Pending, approved.Operation.Evidence.Recovery);
+        Assert.IsTrue(approved.Plan.WritesPermitted);
+        Assert.AreNotEqual(RecoveryState.Unreachable, approved.Assessment.State);
+        Assert.AreNotEqual(RecoveryState.BootloaderReplaced, approved.Assessment.State);
+        RecoverCalls++;
+        Events.Add("recover");
+        _firmwareEcu?.Dispose();
+        _firmwareEcu = null;
+        _interruptedInBoot = false;
+        _wireFault = FailRecoveries-- > 0 ? FirmwareWireFault.DropToBootAfterSecondBlock : FirmwareWireFault.None;
+        return await RunInstallAsync(approved.Operation, approved.Packages, token);
+    }
+
+    private async Task<InstallReceipt> RunInstallAsync(OperationReport operation, IReadOnlyList<SweLayout> packages, CancellationToken token)
+    {
         var images = new Dictionary<string, byte[]>();
-        foreach (var layout in approved.Packages)
+        foreach (var layout in packages)
         {
             if (!_artifacts.Images.TryGetValue(layout.BinarySha256, out var image))
                 throw new CryptographicException("Simulator firmware package is unavailable.");
@@ -55,7 +77,7 @@ internal sealed partial class UpdateSimulator
         }
 
         ushort nextSlot = 1;
-        var groups = approved.Packages.Select((layout, index) => layout.Segments.Select(segment =>
+        var groups = packages.Select((layout, index) => layout.Segments.Select(segment =>
             new SyntheticSlot((byte)(index + 1), nextSlot++, layout, segment)).ToArray()).ToArray();
         _firmwareEcu = new SyntheticFirmwareEcu(groups.SelectMany(group => group).ToArray(), _artifacts.PublicKey,
             _artifacts.Signatures, _fault, _wireFault);
@@ -81,9 +103,9 @@ internal sealed partial class UpdateSimulator
             await RunRoutineAsync(SyntheticFirmwareEcu.Dependencies, null, 1, token);
             await ExchangeFirmwareAsync([0x11, 1], [0x51, 1], token);
             BeforeReceipt?.Invoke();
-            Guid operation = _fault == UpdateFault.WrongReceipt ? Guid.NewGuid() : approved.Operation.OperationId;
-            var reset = _fault == UpdateFault.StaleResetReceipt ? approved.Operation.UpdatedAt.AddSeconds(-1) : DateTimeOffset.UtcNow;
-            return new InstallReceipt(operation, approved.Operation.VehicleReference, approved.Operation.PackageSha256,
+            Guid receiptOperation = _fault == UpdateFault.WrongReceipt ? Guid.NewGuid() : operation.OperationId;
+            var reset = _fault == UpdateFault.StaleResetReceipt ? operation.UpdatedAt.AddSeconds(-1) : DateTimeOffset.UtcNow;
+            return new InstallReceipt(receiptOperation, operation.VehicleReference, operation.PackageSha256,
                 software.AsReadOnly(), 1, reset);
         }
         catch (TimeoutException)

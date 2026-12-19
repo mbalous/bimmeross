@@ -27,12 +27,12 @@ public sealed class WorkbenchTests
     {
         var reader = new SyntheticCodingReader();
         await using var workbench = new Workbench(new DemoVehicle(), new AppSettings(), codingReader: reader);
-        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => workbench.ReadCodingAsync(0x63));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => workbench.ReadCodingAsync(0x63));
         Assert.IsNull(reader.LastRequest);
         await workbench.DecodeCodingAsync("synthetic.ncd", SyntheticCodingReader.Caf);
         var previous = workbench.Decoded;
         reader.Fail = true;
-        await Assert.ThrowsExceptionAsync<FormatException>(() => workbench.DecodeCodingAsync("broken.ncd", SyntheticCodingReader.Caf));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => workbench.DecodeCodingAsync("broken.ncd", SyntheticCodingReader.Caf));
         Assert.AreSame(previous, workbench.Decoded);
         StringAssert.Contains(workbench.Status, "failed");
         Assert.IsFalse(workbench.IsConnected);
@@ -48,7 +48,7 @@ public sealed class WorkbenchTests
         Assert.AreEqual("synthetic", workbench.Caf!.Fields.Single().Value);
         StringAssert.Contains(workbench.CafSummary, "No NCD values");
         reader.Fail = true;
-        await Assert.ThrowsExceptionAsync<FormatException>(() => workbench.ImportCafAsync("broken.caf"));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => workbench.ImportCafAsync("broken.caf"));
         Assert.AreEqual("synthetic.caf", workbench.Caf.Name);
         StringAssert.Contains(workbench.Status, "failed");
     }
@@ -75,10 +75,10 @@ public sealed class WorkbenchTests
         StringAssert.Contains(workbench.Details, "Synthetic demo");
         await workbench.ReadRequestAsync(0x10, new byte[] { 0x22, 0xF1, 0x90 });
         StringAssert.Contains(workbench.Details, "DEMO0000000000001");
-        await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
             workbench.ReadRequestAsync(0x10, new byte[] { 0x10, 0x03 }));
         StringAssert.Contains(workbench.Status, "failed");
-        await Assert.ThrowsExceptionAsync<NotSupportedException>(() => workbench.ReadDmeReportAsync());
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => workbench.ReadDmeReportAsync());
         StringAssert.Contains(workbench.Details, "does not model a DME report");
     }
 
@@ -95,12 +95,12 @@ public sealed class WorkbenchTests
         await workbench.ConfigureFaultTextsAsync();
         Assert.AreEqual("synthetic-ista", vehicle.FaultPath);
         vehicle.FailLoad = true;
-        await Assert.ThrowsExceptionAsync<FormatException>(() => workbench.LoadDiagnosticDataAsync(0x10));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => workbench.LoadDiagnosticDataAsync(0x10));
         Assert.IsNull(workbench.DiagnosticDefinitionEcu);
         Assert.AreEqual(0, workbench.DiagnosticDefinitions.Count);
         await workbench.SetRequestTimeoutAsync(2500);
         Assert.AreEqual(TimeSpan.FromMilliseconds(2500), vehicle.RequestTimeout);
-        await Assert.ThrowsExceptionAsync<ArgumentOutOfRangeException>(() => workbench.SetRequestTimeoutAsync(99));
+        await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() => workbench.SetRequestTimeoutAsync(99));
         Assert.AreEqual(TimeSpan.FromMilliseconds(2500), vehicle.RequestTimeout);
     }
 
@@ -119,7 +119,7 @@ public sealed class WorkbenchTests
             await workbench.EditRawDraftAsync(0, 0x42);
             Assert.AreEqual(1, workbench.RawDraft!.ChangedBytes);
             StringAssert.Contains(workbench.Details, "Vehicle writes are unavailable");
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(() => workbench.RequestRawWriteAsync());
+            await Assert.ThrowsExactlyAsync<NotSupportedException>(() => workbench.RequestRawWriteAsync());
             StringAssert.Contains(workbench.Details, "Live raw writes are disabled");
             await workbench.RevertRawDraftAsync();
             Assert.AreEqual(0, workbench.RawDraft.ChangedBytes);
@@ -129,12 +129,12 @@ public sealed class WorkbenchTests
             await workbench.ExportDiagnosticPayloadAsync(reading, payload);
             StringAssert.Contains(File.ReadAllText(json), "F190");
             StringAssert.Contains(File.ReadAllText(json), "bmwcoder/diagnostics/1");
-            Assert.ThrowsException<InvalidOperationException>(() => workbench.DiagnosticCommand(reading));
+            Assert.ThrowsExactly<InvalidOperationException>(() => workbench.DiagnosticCommand(reading));
             CollectionAssert.AreEqual(Convert.FromHexString(reading.PayloadHex), File.ReadAllBytes(payload));
-            await Assert.ThrowsExceptionAsync<IOException>(() => workbench.ExportDiagnosticPayloadAsync(reading, payload));
+            await Assert.ThrowsExactlyAsync<IOException>(() => workbench.ExportDiagnosticPayloadAsync(reading, payload));
             await workbench.ClearDiagnosticReadingsAsync();
             Assert.AreEqual(0, workbench.DiagnosticReadings.Count);
-            await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => workbench.ExportDiagnosticPayloadAsync(reading, Path.Combine(directory, "other.bin")));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => workbench.ExportDiagnosticPayloadAsync(reading, Path.Combine(directory, "other.bin")));
         }
         finally
         {
@@ -150,7 +150,7 @@ public sealed class WorkbenchTests
         var pending = workbench.ReadDmeReportAsync();
         await vehicle.ReportStarted.Task;
         workbench.Cancel();
-        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => pending);
+        await Assert.ThrowsExactlyAsync<TaskCanceledException>(() => pending);
         Assert.AreEqual(1, workbench.DiagnosticReadings.Count);
         StringAssert.Contains(workbench.Details, "partial synthetic report");
         StringAssert.Contains(workbench.Details, "canceled");
@@ -170,7 +170,7 @@ public sealed class WorkbenchTests
         await workbench.ConnectAsync();
         await workbench.ReadDidAsync(0x10, 0xF190);
         string path = Path.Combine(Path.GetTempPath(), $"bimmeross-mixed-{Guid.NewGuid():N}.json");
-        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => workbench.ExportDiagnosticReadingsAsync(path));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => workbench.ExportDiagnosticReadingsAsync(path));
         Assert.IsFalse(File.Exists(path));
     }
 
@@ -198,7 +198,7 @@ public sealed class WorkbenchTests
             await workbench.PrepareRestoreAsync(directory);
             Assert.IsTrue(workbench.RestoreInspection!.IsValid);
             StringAssert.Contains(workbench.Details, "Live restore is disabled");
-            await Assert.ThrowsExceptionAsync<NotSupportedException>(() =>
+            await Assert.ThrowsExactlyAsync<NotSupportedException>(() =>
                 workbench.RequestRestoreAsync(workbench.RestoreInspection.Manifest.Entries.Single()));
             CollectionAssert.AreEqual(data, File.ReadAllBytes(Path.Combine(directory, "63_3000.bin")));
         }
@@ -293,9 +293,9 @@ public sealed class WorkbenchTests
         await using var workbench = new Workbench(vehicle, new AppSettings());
         Task pending = workbench.ConnectAsync();
         Assert.IsTrue(workbench.IsBusy);
-        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => workbench.DiscoverAsync());
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => workbench.DiscoverAsync());
         workbench.Cancel();
-        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => pending);
+        await Assert.ThrowsExactlyAsync<TaskCanceledException>(() => pending);
         Assert.IsFalse(workbench.IsBusy);
         Assert.IsTrue(vehicle.Disconnected);
         StringAssert.Contains(workbench.Details, "canceled");
@@ -305,7 +305,7 @@ public sealed class WorkbenchTests
     public async Task OperationErrorsRemainVisibleAndLogBufferIsBounded()
     {
         await using var workbench = new Workbench(new DemoVehicle(), new AppSettings());
-        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => workbench.ReadDidAsync(0x10, 0xF190));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => workbench.ReadDidAsync(0x10, 0xF190));
         StringAssert.Contains(workbench.Details, "Connect");
         StringAssert.Contains(workbench.Status, "failed");
         for (int i = 0; i < 110; i++)

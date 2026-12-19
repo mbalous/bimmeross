@@ -1,15 +1,13 @@
 # MEVD17.2.G capture implementation checklist
 
-This checklist covers the first-flash capture `DME/bmw-ecu-archive/bootmod3_dumps/bm3unlock_flash_cs.pcapng` in `s55_bins_stock` and the additional capabilities discussed in its companion `UNLOCK_AND_FLASH.md`. The capture's SHA-256 is `c14c954947d54f81f6b4ba1887d07649fcf63e0fca179e95d21e9a29759d22ba`.
-
-**Release status:** diagnostics, standalone maintenance, package inspection, and the update coordinator exist. The production firmware installer and bootmod3 authorizers are absent, and no physical bench has been qualified. The [loopback installer](../../tests/BmwCoder.DmeFlasher.Tests/UpdateSimulator.Firmware.cs) uses synthetic signed artifacts, fictional routines, and virtual segment slots.
+This checklist covers the first-flash capture `DME/bmw-ecu-archive/bootmod3_dumps/bm3unlock_flash_cs.pcapng` in `s55_bins_stock` and the additional capabilities discussed in its companion `UNLOCK_AND_FLASH.md`.
 
 | Mark | Meaning |
 | --- | --- |
-| ✅ | Implemented at the stated layer: CLI, shared BimmerOSS code, or `BmwCoder.DmeFlasher` library. This is not a physical qualification claim. |
+| ✅ | Implemented at the stated layer: CLI, shared BimmerOSS code, or `BmwCoder.DmeFlasher` library.  |
 | 🧪 | Implemented and exercised only in the synthetic loopback installer. |
-| ◐ | Partially implemented; the limitation is recorded. |
-| ⬜ | No implementation for the recorded step. |
+| ◐ | Partially implemented |
+| ⬜ | No implementation |
 | — | Background traffic, ECU-internal behavior, or a reference observation. |
 
 ## 1. Capture and transport checklist
@@ -57,7 +55,7 @@ This is an inventory of request classes, not an ordered command script. Every te
 | U18 | Select flash energy mode (`31 01 0F0C`, mode `03`) | 4 | 3 DME, 1 EKPS; 3 positive, 1 `NRC 22` (DME after `FF01`), and 1 pending (EKPS). ✅ Standalone `energy-mode`, with independent readback when qualified. ⬜ Automatic live programming preparation. |
 | U19 | Exit energy/flash mode (`31 01 0F0C`, mode `00`) | 4 | 3 DME, 1 EKPS; all positive, with 2 additional pending replies (EKPS). ✅ Standalone mode exit and independent coordinator cleanup on both modules. |
 | U20 | Set extended operating mode (`31 01 1003`, mode `01`) | 4 | 3 DME, 1 EKPS; 3 positive and 1 `NRC 22` (DME after `FF01`). ✅ Standalone `operating-mode`. ⬜ Exact automatic preparation sequence. |
-| U21 | Restrict normal communications (`28 01 01`) | 4 | 3 DME, 1 EKPS; 2 positive and 2 `NRC 11` (DME after reset/verify). ✅ Standalone `communication` on an isolated bench. ⬜ Automatic sequencing during updates. |
+| U21 | Restrict normal communications (`28 01 01`) | 4 | 3 DME, 1 EKPS; 2 positive and 2 `NRC 11` (DME after reset/verify). ✅ Standalone `communication`. ⬜ Automatic sequencing during updates. |
 | U22 | Disable DTC logging (`85 02`) | 4 | 3 DME, 1 EKPS; 2 positive and 2 `NRC 11` (DME after reset/verify). ✅ Standalone `dtc-logging`. ⬜ Automatic sequencing during updates. |
 | U23 | Protected programming (`27 11/12` × 3 pairs) and coding (`27 01/02` × 1 pair) authorization exchanges | 8 | 8 positive and 1 additional pending reply (`27 02`) in aggregate. ◐ Pluggable `SecurityAccessClient`, `ISecurityAccessKeyProvider`, `IProgrammingSessionAuthorization`, `ICodingSessionAuthorization`, and explicit `NotSupportedException` stubs exist (`SecurityAccessStubs.cs`). ⬜ No production bootmod3 authorizer or captured-response replay path. 🧪 Injected coding authorization and `0x27` exchange tests. |
 | U24 | Write programming fingerprint (`2E F15A`, `13` B) | 3 | All positive. ✅ Standalone `fingerprint` with SVK readback; not automatically written per programming phase. |

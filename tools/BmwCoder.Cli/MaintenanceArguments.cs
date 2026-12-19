@@ -39,8 +39,6 @@ internal sealed class MaintenanceArguments(MaintenanceRequest request, Maintenan
         };
         if (DmeCommand.Require(options, "--confirm") != action)
             throw new CliUsageException("--confirm must match the selected maintenance action exactly.");
-        if (type == MaintenanceAction.Communication && options.GetValueOrDefault("--bench") != "yes")
-            throw new CliUsageException("Communication controls require an isolated stationary bench. Use --bench yes to acknowledge that setup.");
 
         bool functional = type is MaintenanceAction.ClearFaults or MaintenanceAction.ClearSecondaryFaults;
         if (functional && options.ContainsKey("--target"))

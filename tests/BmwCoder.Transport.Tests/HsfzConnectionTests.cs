@@ -21,7 +21,7 @@ public class HsfzConnectionTests
         using var connection = new HsfzConnection();
         await connection.ConnectAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port, deadline.Token);
 
-        var error = await Assert.ThrowsExceptionAsync<HsfzException>(() =>
+        var error = await Assert.ThrowsExactlyAsync<HsfzException>(() =>
             connection.SendAsync(new HsfzFrame(0x64, new byte[] { 0x3E, 0x00 }), deadline.Token));
 
         StringAssert.Contains(error.Message, expectedMessage);
@@ -107,9 +107,9 @@ public class HsfzConnectionTests
         Task<HsfzFrame> exchange = connection.SendAsync(new HsfzFrame(0x63, new byte[] { 0x3E, 0x00 }),
             cancellation.Token, _ => false);
         if (callerCancels)
-            await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () => await exchange);
+            await Assert.ThrowsExactlyAsync<OperationCanceledException>(async () => await exchange);
         else
-            await Assert.ThrowsExceptionAsync<TimeoutException>(async () => await exchange);
+            await Assert.ThrowsExactlyAsync<TimeoutException>(async () => await exchange);
         Assert.IsFalse(connection.IsConnected);
         await server;
     }

@@ -53,12 +53,12 @@ public sealed class CodingReaderTests
     [TestMethod]
     public void DecoderRefusesMismatchedCafVersionAndDuplicateCurrentUnits()
     {
-        Assert.ThrowsException<FormatException>(() => Parse(Xml.Replace("<patchVersion>003", "<patchVersion>004")));
-        Assert.ThrowsException<FormatException>(() => Parse(Xml.Replace(
+        Assert.ThrowsExactly<FormatException>(() => Parse(Xml.Replace("<patchVersion>003", "<patchVersion>004")));
+        Assert.ThrowsExactly<FormatException>(() => Parse(Xml.Replace(
             "<unitVal position=\"0\">01</unitVal>", "<unitVal position=\"0\">01</unitVal><unitVal position=\"0\">02</unitVal>")));
-        Assert.ThrowsException<FormatException>(() => DecodedCoding.Parse(Caf, "", null, null, "test", "test",
+        Assert.ThrowsExactly<FormatException>(() => DecodedCoding.Parse(Caf, "", null, null, "test", "test",
             Xml, Blocks, new[] { 0x3999 }));
-        Assert.ThrowsException<FormatException>(() => Parse(Xml.Replace(
+        Assert.ThrowsExactly<FormatException>(() => Parse(Xml.Replace(
             "<interpretation><paramName>unavailable enum</paramName></interpretation>",
             "<interpretation><paramName>another value</paramName><values><unitVal position=\"0\">02</unitVal></values></interpretation>")));
     }
@@ -72,7 +72,7 @@ public sealed class CodingReaderTests
             var coding = Parse();
             coding.ExportOriginal(path);
             CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(coding.OriginalNcd), File.ReadAllBytes(path));
-            Assert.ThrowsException<IOException>(() => coding.ExportOriginal(path));
+            Assert.ThrowsExactly<IOException>(() => coding.ExportOriginal(path));
             Assert.AreEqual("AABBCC", coding.Blocks.Single(b => b.Address == 0x3001).Hex);
         }
         finally
@@ -98,7 +98,7 @@ public sealed class CodingReaderTests
             vin,
             caf_file = caf
         });
-        var error = Assert.ThrowsException<PsdzException>(() =>
+        var error = Assert.ThrowsExactly<PsdzException>(() =>
             PsdzCodingReader.ParseResponse(new(response, "", 0), request, true));
         Assert.AreEqual("IDENTITY", error.Code);
     }
@@ -132,10 +132,10 @@ public sealed class CodingReaderTests
     public void NativeVerificationRejectsSdkDefaultsAndFailedReads()
     {
         var block = new CodingBlock(0x3000, "00000000");
-        var mismatch = Assert.ThrowsException<PsdzException>(() =>
+        var mismatch = Assert.ThrowsExactly<PsdzException>(() =>
             PsdzCodingReader.VerifyNativeBlock(block, new DiagnosticReading { PayloadHex = "01020304" }));
         Assert.AreEqual("DATA_MISMATCH", mismatch.Code);
-        var failed = Assert.ThrowsException<PsdzException>(() =>
+        var failed = Assert.ThrowsExactly<PsdzException>(() =>
             PsdzCodingReader.VerifyNativeBlock(block,
                 new DiagnosticReading { Status = "error", Error = "Read rejected", PayloadHex = block.Hex }));
         Assert.AreEqual("VERIFICATION", failed.Code);

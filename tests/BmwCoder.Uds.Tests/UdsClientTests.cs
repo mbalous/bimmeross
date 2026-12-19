@@ -97,7 +97,7 @@ public class UdsClientTests
         mockConn.EnqueueResponse(new HsfzFrame(0xF4, pdu, sourceAddress: 0x40));
 
         // Act & Assert
-        var ex = await Assert.ThrowsExceptionAsync<UdsNegativeResponseException>(async () =>
+        var ex = await Assert.ThrowsExactlyAsync<UdsNegativeResponseException>(async () =>
         {
             await client.WriteDataByIdentifierAsync(0x40, 0x3000, new byte[] { 0x01, 0x02 });
         });
@@ -116,7 +116,7 @@ public class UdsClientTests
         using var connection = new MockHsfzConnection();
         connection.EnqueueResponse(new HsfzFrame(0xF4, Convert.FromHexString(response), 0x10));
         using var client = new UdsClient(connection);
-        await Assert.ThrowsExceptionAsync<FormatException>(() => client.ReadDataByIdentifierAsync(0x10, 0xF190));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => client.ReadDataByIdentifierAsync(0x10, 0xF190));
     }
 
     [TestMethod]

@@ -52,7 +52,7 @@ public class DiagnosticTests
         var software = DiagnosticDecoder.Decode(0x12, 0xF101, svk);
         Assert.AreEqual("00001A83", software.Software.Single().Id);
         Assert.AreEqual("10.59.2", software.Software.Single().Version);
-        Assert.ThrowsException<FormatException>(() => DiagnosticDecoder.Decode(0x12, 0xF18B, Convert.FromHexString("14FF11")));
+        Assert.ThrowsExactly<FormatException>(() => DiagnosticDecoder.Decode(0x12, 0xF18B, Convert.FromHexString("14FF11")));
     }
 
     [TestMethod]
@@ -64,7 +64,7 @@ public class DiagnosticTests
         Assert.AreEqual("138104", reading.Faults[0].Code);
         Assert.IsTrue(reading.Faults[0].TestFailed && reading.Faults[0].Confirmed && reading.Faults[0].Pending);
         Assert.IsFalse(reading.Faults[0].WarningIndicatorRequested);
-        Assert.ThrowsException<FormatException>(() => DiagnosticDecoder.DecodeFaults(reading, new byte[2]));
+        Assert.ThrowsExactly<FormatException>(() => DiagnosticDecoder.DecodeFaults(reading, new byte[2]));
     }
 
     [DataTestMethod]
@@ -78,7 +78,7 @@ public class DiagnosticTests
     {
         var fake = new FakeUdsClient();
         using var session = new CodingSession(uds: fake);
-        await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
             session.ReadOnlyRequestAsync(0x12, Convert.FromHexString(hex)));
         Assert.IsNull(fake.LastRawPdu);
     }
@@ -115,7 +115,7 @@ public class DiagnosticTests
                 UdsResponse.FromPdu(ecu, Convert.FromHexString("62F19001")))
         };
         using var session = new CodingSession(uds: fake);
-        await Assert.ThrowsExceptionAsync<HsfzException>(() => session.ReadDiagnosticDidAsync(0x12, 0x4AB4));
+        await Assert.ThrowsExactlyAsync<HsfzException>(() => session.ReadDiagnosticDidAsync(0x12, 0x4AB4));
     }
 
     [TestMethod]
@@ -126,7 +126,7 @@ public class DiagnosticTests
             RawHandler = (ecu, _, _) => Task.FromResult(UdsResponse.FromPdu(ecu, Convert.FromHexString("7F1931")))
         };
         using var session = new CodingSession(uds: fake);
-        await Assert.ThrowsExceptionAsync<HsfzException>(() => session.ReadDiagnosticDidAsync(0x12, 0xF190));
+        await Assert.ThrowsExactlyAsync<HsfzException>(() => session.ReadDiagnosticDidAsync(0x12, 0xF190));
     }
 
     [TestMethod]
@@ -164,7 +164,7 @@ public class DiagnosticTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         using var session = new CodingSession(uds: new FakeUdsClient());
-        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() =>
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
             session.ReadDmeReportAsync(cancellationToken: cancellation.Token));
     }
 

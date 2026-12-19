@@ -40,9 +40,9 @@ public sealed class EnetDiscoveryTests
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
         var discovery = new EnetDiscovery(((IPEndPoint)server.Client.LocalEndPoint!).Port);
-        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() =>
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
             discovery.DiscoverAsync(IPAddress.Loopback, IPAddress.Loopback, TimeSpan.FromSeconds(1), canceled.Token));
-        Assert.ThrowsException<HsfzException>(() =>
+        Assert.ThrowsExactly<HsfzException>(() =>
             EnetDiscovery.ParseIdentification(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0, 0x11, 1 }, IPAddress.Loopback));
         Assert.AreEqual(IPAddress.Parse("169.254.255.255"),
             EnetDiscovery.BroadcastFor(IPAddress.Parse("169.254.1.1"), IPAddress.Parse("255.255.0.0")));

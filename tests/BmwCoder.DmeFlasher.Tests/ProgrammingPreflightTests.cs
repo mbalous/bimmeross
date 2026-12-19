@@ -29,7 +29,7 @@ public sealed class ProgrammingPreflightTests
         var signature = signing.SignData(manifest, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
         var profile = ApprovedUpdateProfile.Load(manifest, signature, signing);
         byte[] altered = [.. manifest, 0x20];
-        Assert.ThrowsException<CryptographicException>(() => ApprovedUpdateProfile.Load(altered, signature, signing));
+        Assert.ThrowsExactly<CryptographicException>(() => ApprovedUpdateProfile.Load(altered, signature, signing));
 
         var vehicle = new DmeInventory(new("ok", current, new SoftwareVersionKey(1, old)),
             new("ok", current, new DiagnosticSession(3, "extended")), new("ok", current, "2026-01-01"));
@@ -46,18 +46,18 @@ public sealed class ProgrammingPreflightTests
             var backup = CodingBackup.VerifyForPreflight(path, key);
             const string vin = "WBS00000000000001";
 
-            Assert.IsTrue(profile.Check(vehicle, [package], readiness, voltage, backup, vin, current, false).CanStart);
+            Assert.IsTrue(profile.Check(vehicle, [package], readiness, voltage, backup, vin, current).CanStart);
             Assert.IsTrue(profile.MatchesFinalInventory(new SoftwareVersionKey(1, next)));
             Assert.IsFalse(profile.MatchesFinalInventory(new SoftwareVersionKey(2, next)));
-            CollectionAssert.Contains(profile.Check(vehicle, [package], readiness, null, backup, vin, current, false)
+            CollectionAssert.Contains(profile.Check(vehicle, [package], readiness, null, backup, vin, current)
                 .Blockers.ToArray(), "measured_voltage_unconfirmed");
             CollectionAssert.Contains(profile.Check(vehicle, [package], readiness, voltage with { ObservedAt = current.AddSeconds(-6) },
-                backup, vin, current, false).Blockers.ToArray(), "measured_voltage_unconfirmed");
+                backup, vin, current).Blockers.ToArray(), "measured_voltage_unconfirmed");
             fixture.Bin[0] = 1;
             CollectionAssert.Contains(profile.Check(vehicle, [fixture.Read()], readiness,
-                voltage, backup, vin, current, false).Blockers.ToArray(), "package_not_approved");
+                voltage, backup, vin, current).Blockers.ToArray(), "package_not_approved");
             CollectionAssert.Contains(profile.Check(vehicle, [package], readiness, voltage, backup,
-                "WBS00000000000002", current, false).Blockers.ToArray(), "coding_backup_unconfirmed");
+                "WBS00000000000002", current).Blockers.ToArray(), "coding_backup_unconfirmed");
         }
         finally
         {
@@ -95,7 +95,7 @@ public sealed class ProgrammingPreflightTests
             Assert.AreEqual(OperationOutcome.Failed, rejected.Evidence.Firmware);
             using (var untouched = new CodingEcu(vin, next, activationAccepted))
             {
-                await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => new CodingRestore(untouched, untouched)
+                await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => new CodingRestore(untouched, untouched)
                     .RestoreAsync(profile, journal, backup, key));
                 Assert.AreEqual(0, untouched.Writes.Count);
             }
@@ -116,7 +116,7 @@ public sealed class ProgrammingPreflightTests
             }
             else
             {
-                await Assert.ThrowsExceptionAsync<FormatException>(() => restore.RestoreAsync(profile, journal, backup, key));
+                await Assert.ThrowsExactlyAsync<FormatException>(() => restore.RestoreAsync(profile, journal, backup, key));
                 Assert.AreEqual(OperationOutcome.Failed, OperationJournal.Read(journal).Evidence.Coding);
             }
             ushort[] expected = activationAccepted ? [0x3320, 0x3350, 0x3351, 0x37FE] : [0x3320, 0x3350, 0x3351];
@@ -222,13 +222,13 @@ public sealed class ProgrammingPreflightTests
             segment.ObserveRequest(counter, 2);
             segment.ObserveAcceptance(counter);
         }
-        Assert.ThrowsException<InvalidOperationException>(segment.ObserveSuccessfulExit);
-        Assert.ThrowsException<InvalidOperationException>(() => segment.ObserveRequest(1, 2));
+        Assert.ThrowsExactly<InvalidOperationException>(segment.ObserveSuccessfulExit);
+        Assert.ThrowsExactly<InvalidOperationException>(() => segment.ObserveRequest(1, 2));
         segment.ObserveRequest(1, 1);
-        Assert.ThrowsException<InvalidOperationException>(() => segment.ObserveAcceptance(0));
+        Assert.ThrowsExactly<InvalidOperationException>(() => segment.ObserveAcceptance(0));
         Assert.AreEqual(512, segment.AcceptedBytes);
         segment.ObserveAcceptance(1);
-        Assert.ThrowsException<InvalidOperationException>(() => segment.ObserveAcceptance(1));
+        Assert.ThrowsExactly<InvalidOperationException>(() => segment.ObserveAcceptance(1));
         segment.ObserveSuccessfulExit();
         Assert.AreEqual(257, segment.AcceptedBlocks);
         Assert.AreEqual(513, segment.AcceptedBytes);

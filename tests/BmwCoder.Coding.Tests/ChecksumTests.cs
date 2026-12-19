@@ -83,7 +83,7 @@ public class ChecksumTests
 
         Assert.IsFalse(registry.HasChecksum(0x99, 0x9999));
         Assert.IsFalse(registry.Verify(block));
-        Assert.ThrowsException<InvalidOperationException>(() => registry.Apply(block));
+        Assert.ThrowsExactly<InvalidOperationException>(() => registry.Apply(block));
     }
 
     [TestMethod]

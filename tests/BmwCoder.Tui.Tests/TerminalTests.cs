@@ -135,7 +135,7 @@ public sealed class TerminalTests
         Assert.IsTrue(Program.ParseOptions(new[] { "--demo" }).Demo);
         Assert.IsFalse(Program.ParseOptions(new[] { "--demo", "--live" }).Demo);
         Assert.AreEqual("settings.json", Program.ParseOptions(new[] { "--settings", "settings.json" }).SettingsPath);
-        Assert.ThrowsException<ArgumentException>(() => Program.ParseOptions(new[] { "--settings" }));
+        Assert.ThrowsExactly<ArgumentException>(() => Program.ParseOptions(new[] { "--settings" }));
     }
 
     [TestMethod]

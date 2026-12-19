@@ -197,7 +197,7 @@ public sealed class MaintenanceTests
         {
             if (!expectBlock)
                 return await service.RunAsync(profile, request, path, token);
-            await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => service.RunAsync(profile, request, path, token));
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => service.RunAsync(profile, request, path, token));
             return null!;
         });
 

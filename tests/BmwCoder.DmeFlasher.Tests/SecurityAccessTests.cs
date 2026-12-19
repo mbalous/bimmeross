@@ -37,14 +37,14 @@ public sealed class SecurityAccessTests
         var emptySeedClient = new SecurityAccessClient(
             new FakeUds((ecu, _) => UdsResponse.FromPdu(ecu, [0x67, 0x11])),
             new FixedKeyProvider([0x01]));
-        await Assert.ThrowsExceptionAsync<FormatException>(() => emptySeedClient.UnlockAsync(SecurityAccessLevel.Programming));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => emptySeedClient.UnlockAsync(SecurityAccessLevel.Programming));
 
         var rejectedKeyClient = new SecurityAccessClient(
             new FakeUds((ecu, pdu) => pdu[1] == 0x11
                 ? UdsResponse.FromPdu(ecu, [0x67, 0x11, 0xAA, 0xBB])
                 : UdsResponse.FromPdu(ecu, [0x7F, 0x27, (byte)Nrc.InvalidKey])),
             new FixedKeyProvider([0x01, 0x02]));
-        var ex = await Assert.ThrowsExceptionAsync<UdsNegativeResponseException>(
+        var ex = await Assert.ThrowsExactlyAsync<UdsNegativeResponseException>(
             () => rejectedKeyClient.UnlockAsync(SecurityAccessLevel.Programming));
         Assert.AreEqual(Nrc.InvalidKey, ex.Nrc);
     }

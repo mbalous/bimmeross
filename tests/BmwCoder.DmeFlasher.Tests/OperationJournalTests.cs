@@ -16,7 +16,7 @@ public sealed class OperationJournalTests
             var start = OperationJournal.Start(path, Guid.NewGuid(), new string('A', 64));
             var firmware = OperationJournal.RecordFirmware(path, start, OperationOutcome.Confirmed);
             Assert.AreEqual("recovery_required", OperationJournal.Read(path).Status);
-            Assert.ThrowsException<InvalidOperationException>(() => OperationJournal.RecordCleanup(path,
+            Assert.ThrowsExactly<InvalidOperationException>(() => OperationJournal.RecordCleanup(path,
                 start, CleanupModule.Dme, OperationOutcome.Confirmed));
 
             var coding = OperationJournal.RecordCoding(path, firmware, OperationOutcome.Confirmed);
@@ -27,7 +27,7 @@ public sealed class OperationJournalTests
             Assert.AreEqual("recovery_required", ekps.Status);
             var reconciled = OperationJournal.RecordCleanup(path, ekps, CleanupModule.Ekps, OperationOutcome.Confirmed);
             Assert.AreEqual("complete", reconciled.Status);
-            Assert.ThrowsException<IOException>(() => OperationJournal.Start(path, Guid.NewGuid(), new string('B', 64)));
+            Assert.ThrowsExactly<IOException>(() => OperationJournal.Start(path, Guid.NewGuid(), new string('B', 64)));
             Assert.AreEqual(reconciled, OperationJournal.Read(path));
         }
         finally

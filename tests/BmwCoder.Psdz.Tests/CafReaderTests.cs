@@ -26,12 +26,12 @@ public sealed class CafReaderTests
     [TestMethod]
     public void DefinitionRejectsWrongRootExternalEntitiesAndExcessiveDepth()
     {
-        Assert.ThrowsException<FormatException>(() => CafDefinition.Parse("test", "test", "<ncd/>"));
-        Assert.ThrowsException<XmlException>(() => CafDefinition.Parse("test", "test",
+        Assert.ThrowsExactly<FormatException>(() => CafDefinition.Parse("test", "test", "<ncd/>"));
+        Assert.ThrowsExactly<XmlException>(() => CafDefinition.Parse("test", "test",
             "<!DOCTYPE caf [<!ENTITY x SYSTEM 'file:///not-read'>]><caf>&x;</caf>"));
         string nested = "<caf>" + string.Concat(Enumerable.Repeat("<x>", 130)) +
             string.Concat(Enumerable.Repeat("</x>", 130)) + "</caf>";
-        Assert.ThrowsException<FormatException>(() => CafDefinition.Parse("test", "test", nested));
+        Assert.ThrowsExactly<FormatException>(() => CafDefinition.Parse("test", "test", nested));
     }
 
     [DataTestMethod]
@@ -44,7 +44,7 @@ public sealed class CafReaderTests
     [DataRow("{\"schema\":\"bimmeross.psdz/1\",\"ok\":true,\"version\":\"test\",\"xml\":\"<ncd/>\"}", 0, "PROTOCOL")]
     public void ResponseCannotSilentlyAcceptProtocolOrRuntimeErrors(string response, int exitCode, string code)
     {
-        var error = Assert.ThrowsException<PsdzException>(() => PsdzCafReader.ParseResponse("test", response, exitCode, ""));
+        var error = Assert.ThrowsExactly<PsdzException>(() => PsdzCafReader.ParseResponse("test", response, exitCode, ""));
         Assert.AreEqual(code, error.Code);
     }
 
@@ -115,7 +115,7 @@ public sealed class CafReaderTests
     public async Task ExcessiveDiagnosticsKillTheOwnedProcessAndSurfaceAnError()
     {
         var start = Worker("excess-diagnostics");
-        var error = await Assert.ThrowsExceptionAsync<PsdzException>(() =>
+        var error = await Assert.ThrowsExactlyAsync<PsdzException>(() =>
             PsdzCafReader.RunAsync("synthetic.caf", start, CancellationToken.None));
         Assert.AreEqual("LIMIT", error.Code);
         Assert.IsFalse(Directory.Exists(start.WorkingDirectory));
