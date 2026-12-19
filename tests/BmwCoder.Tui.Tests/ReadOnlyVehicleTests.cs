@@ -38,7 +38,7 @@ public sealed class ReadOnlyVehicleTests : IDisposable
         var rawFaults = await vehicle.ReadRequestAsync(0x63, new byte[] { 0x19, 0x02, 0xFF }, CancellationToken.None);
         Assert.AreEqual("1902FF", rawFaults.RequestHex);
         int requestsBeforeWrite = uds.Requests.Count;
-        await Assert.ThrowsExceptionAsync<ArgumentException>(() =>
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
             vehicle.ReadRequestAsync(0x63, new byte[] { 0x2E, 0x30, 0x00 }, CancellationToken.None));
         Assert.AreEqual(requestsBeforeWrite, uds.Requests.Count);
         int reportStart = uds.Requests.Count;
@@ -51,9 +51,9 @@ public sealed class ReadOnlyVehicleTests : IDisposable
         vehicle.Disconnect();
         Assert.IsNull(vehicle.Vin);
         Assert.IsFalse(vehicle.IsConnected);
-        Assert.ThrowsException<InvalidOperationException>(() => vehicle.ReadDidAsync(0x63, 0xF18C, CancellationToken.None));
-        Assert.ThrowsException<InvalidOperationException>(() => vehicle.ProbeAsync(0x63, CancellationToken.None));
-        Assert.ThrowsException<InvalidOperationException>(() => vehicle.ReadDmeReportAsync(null, CancellationToken.None));
+        Assert.ThrowsExactly<InvalidOperationException>(() => vehicle.ReadDidAsync(0x63, 0xF18C, CancellationToken.None));
+        Assert.ThrowsExactly<InvalidOperationException>(() => vehicle.ProbeAsync(0x63, CancellationToken.None));
+        Assert.ThrowsExactly<InvalidOperationException>(() => vehicle.ReadDmeReportAsync(null, CancellationToken.None));
     }
 
     [TestMethod]
@@ -62,7 +62,7 @@ public sealed class ReadOnlyVehicleTests : IDisposable
         var connection = new RecordingConnection();
         var session = new CodingSession(connection, new RecordingUds { ReturnedVin = "NOT-A-VIN" }, new BackupManager(_directory));
         using var vehicle = new ReadOnlyVehicle(session);
-        await Assert.ThrowsExceptionAsync<FormatException>(() => vehicle.ConnectAsync("synthetic-host", 6801, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => vehicle.ConnectAsync("synthetic-host", 6801, CancellationToken.None));
         Assert.IsFalse(vehicle.IsConnected);
         Assert.IsNull(vehicle.Vin);
     }
@@ -120,7 +120,7 @@ public sealed class ReadOnlyVehicleTests : IDisposable
             cancellation.Cancel();
         });
         var ecus = new[] { new EcuInfo { Address = 0x63, Name = "synthetic", Responds = true, SuggestedDids = new ushort[] { 0xF18C, 0xF18B } } };
-        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => vehicle.BackupSuggestedAsync(ecus, progress, cancellation.Token));
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => vehicle.BackupSuggestedAsync(ecus, progress, cancellation.Token));
         Assert.IsNotNull(partial?.Directory);
         Assert.AreEqual(1, partial.Saved);
         Assert.IsTrue(BackupInspector.Inspect(partial.Directory).IsValid);

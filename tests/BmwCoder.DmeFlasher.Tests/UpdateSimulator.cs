@@ -77,6 +77,8 @@ internal sealed partial class UpdateSimulator : IAsyncDisposable, IAuthorizedFir
     public decimal? Voltage { get; set; } = 13.6m;
     public Action? InterruptInstall { get; set; }
     public Action? BeforeReceipt { get; set; }
+    /// <summary>When set, the DME reports this inventory (and SVK state) instead of its simulated one.</summary>
+    public (SgbmId[] Entries, byte State)? SvkOverride { get; set; }
 
     public async Task ConnectAsync(CancellationToken token)
     {
@@ -197,6 +199,8 @@ internal sealed partial class UpdateSimulator : IAsyncDisposable, IAuthorizedFir
             case 0xF101:
                 if (ecu == Ekps)
                     return Svk(EkpsInventory);
+                if (SvkOverride is { } forced)
+                    return Svk(forced.Entries, forced.State);
                 if (_interruptedInBoot)
                     return Svk([_source[0], _source[1], default, default], 2);
                 if (!_installed)

@@ -13,15 +13,20 @@ public sealed class UdsClient : IUdsClient
     private readonly IHsfzConnection _connection;
     private readonly byte _testerAddress;
     private readonly ILogger<UdsClient> _logger;
+    private readonly TimeSpan? _responseWindow;
     private CancellationTokenSource? _keepAliveCts;
     private Task? _keepAliveTask;
     private bool _disposed;
 
-    public UdsClient(IHsfzConnection connection, byte testerAddress = HsfzFrame.DefaultTesterAddress, ILogger<UdsClient>? logger = null)
+    public UdsClient(IHsfzConnection connection, byte testerAddress = HsfzFrame.DefaultTesterAddress,
+        ILogger<UdsClient>? logger = null, TimeSpan? responseWindow = null)
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
         _testerAddress = testerAddress;
         _logger = logger ?? NullLogger<UdsClient>.Instance;
+        if (responseWindow.HasValue && connection is not HsfzConnection)
+            throw new ArgumentException("The transport must support an independent response window.", nameof(connection));
+        _responseWindow = responseWindow;
     }
 
     public async Task<UdsResponse> SendRawAsync(byte target, byte[] pdu, CancellationToken cancellationToken = default)
@@ -32,9 +37,12 @@ public sealed class UdsClient : IUdsClient
             throw new ArgumentException("UDS request PDU cannot be empty.", nameof(pdu));
 
         var requestFrame = new HsfzFrame(target, pdu, _testerAddress);
-        var responseFrame = await _connection.SendAsync(requestFrame, cancellationToken,
-            frame => !(frame.Payload.Length == 3 && frame.Payload[0] == 0x7F &&
-                frame.Payload[1] == pdu[0] && frame.Payload[2] == (byte)Nrc.RequestCorrectlyReceivedResponsePending)).ConfigureAwait(false);
+        byte sid = pdu[0];
+        bool IsPending(HsfzFrame frame) => frame.Payload.Length == 3 && frame.Payload[0] == 0x7F &&
+            frame.Payload[1] == sid && frame.Payload[2] == (byte)Nrc.RequestCorrectlyReceivedResponsePending;
+        var responseFrame = _responseWindow is { } window && _connection is HsfzConnection hsfz
+            ? await hsfz.SendWithResponseWindowAsync(requestFrame, window, cancellationToken, IsPending).ConfigureAwait(false)
+            : await _connection.SendAsync(requestFrame, cancellationToken, frame => !IsPending(frame)).ConfigureAwait(false);
 
         return UdsResponse.FromPdu(responseFrame.SourceAddress, responseFrame.Payload);
     }

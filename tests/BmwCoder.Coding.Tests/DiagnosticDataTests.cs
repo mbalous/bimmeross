@@ -44,7 +44,7 @@ public sealed class DiagnosticDataTests : IDisposable
     [DataRow("00021212")]
     [DataRow("010112")]
     public void Topology_RejectsInvalidCountsAndDuplicateAddresses(string hex) =>
-        Assert.ThrowsException<FormatException>(() => VehicleTopology.DecodeEcuList(Convert.FromHexString(hex)));
+        Assert.ThrowsExactly<FormatException>(() => VehicleTopology.DecodeEcuList(Convert.FromHexString(hex)));
 
     [TestMethod]
     public async Task Discovery_MalformedInventoryHasExplicitFallbackWarning()
@@ -261,10 +261,10 @@ public sealed class DiagnosticDataTests : IDisposable
             Assert.AreEqual(0, lookup.Lookup("123458").Count);
             Assert.AreEqual(2, lookup.Lookup("123457").Count);
             Assert.AreEqual("Prefixed code description", lookup.Lookup("123459").Single().Description);
-            Assert.ThrowsException<ArgumentException>(() => lookup.Lookup("1234 OR 1"));
+            Assert.ThrowsExactly<ArgumentException>(() => lookup.Lookup("1234 OR 1"));
             using var canceled = new CancellationTokenSource();
             canceled.Cancel();
-            Assert.ThrowsException<OperationCanceledException>(() => lookup.Lookup("123456", canceled.Token));
+            Assert.ThrowsExactly<OperationCanceledException>(() => lookup.Lookup("123456", canceled.Token));
             var fake = new FakeUdsClient
             {
                 RawHandler = (ecu, _, _) => Task.FromResult(BmwCoder.Uds.UdsResponse.FromPdu(ecu,

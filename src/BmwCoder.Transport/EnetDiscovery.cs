@@ -10,7 +10,12 @@ public sealed record EnetInterface(string Name, IPAddress Address, IPAddress Bro
     public override string ToString() => $"{Name}: {Address}";
 }
 
-public sealed record EnetGateway(IPAddress Address, string IdentificationHex);
+public sealed record EnetGateway(
+    IPAddress Address,
+    string IdentificationHex,
+    string? DiagAddress = null,
+    string? MacAddress = null,
+    string? Vin = null);
 public sealed record EnetDiscoveryResult(EnetGateway[] Gateways, string[] Warnings);
 
 public sealed class EnetDiscovery
@@ -96,6 +101,25 @@ public sealed class EnetDiscovery
         if (BinaryPrimitives.ReadUInt32BigEndian(bytes) != bytes.Length - 6 ||
             BinaryPrimitives.ReadUInt16BigEndian(bytes[4..]) != 0x11)
             throw new HsfzException("Invalid identification length or control word.");
-        return new EnetGateway(address, Convert.ToHexString(bytes[6..]));
+        ReadOnlySpan<byte> payload = bytes[6..];
+        string? diagAddress = TryExtractTag(payload, "DIAGADR"u8, 2, static b => Uri.IsHexDigit((char)b));
+        string? macAddress = TryExtractTag(payload, "BMWMAC"u8, 12, static b => Uri.IsHexDigit((char)b));
+        string? vin = TryExtractTag(payload, "BMWVIN"u8, 17, static b => char.IsAsciiLetterOrDigit((char)b));
+        return new EnetGateway(address, Convert.ToHexString(payload), diagAddress, macAddress, vin);
+    }
+
+    private static string? TryExtractTag(ReadOnlySpan<byte> payload, ReadOnlySpan<byte> tag, int length,
+        Func<byte, bool> isValid)
+    {
+        int index = payload.IndexOf(tag);
+        if (index < 0 || index + tag.Length + length > payload.Length)
+            return null;
+        ReadOnlySpan<byte> value = payload.Slice(index + tag.Length, length);
+        foreach (byte b in value)
+        {
+            if (!isValid(b))
+                return null;
+        }
+        return System.Text.Encoding.ASCII.GetString(value).ToUpperInvariant();
     }
 }

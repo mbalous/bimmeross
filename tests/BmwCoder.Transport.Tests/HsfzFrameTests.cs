@@ -78,7 +78,7 @@ public class HsfzFrameTests
     public void Decode_TooShortHeader_ThrowsHsfzException()
     {
         byte[] invalid = new byte[] { 0x00, 0x00, 0x00, 0x02 }; // only 4 bytes
-        Assert.ThrowsException<HsfzException>(() => HsfzFrame.FromBytes(invalid));
+        Assert.ThrowsExactly<HsfzException>(() => HsfzFrame.FromBytes(invalid));
     }
 
     [TestMethod]
@@ -92,7 +92,7 @@ public class HsfzFrameTests
             0x40
         };
 
-        Assert.ThrowsException<HsfzException>(() => HsfzFrame.FromBytes(invalid));
+        Assert.ThrowsExactly<HsfzException>(() => HsfzFrame.FromBytes(invalid));
     }
 
     [TestMethod]
@@ -107,6 +107,6 @@ public class HsfzFrameTests
             0x01, 0x02 // only 2 payload bytes provided
         };
 
-        Assert.ThrowsException<HsfzException>(() => HsfzFrame.FromBytes(truncated));
+        Assert.ThrowsExactly<HsfzException>(() => HsfzFrame.FromBytes(truncated));
     }
 }

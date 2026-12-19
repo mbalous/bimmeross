@@ -227,7 +227,7 @@ public class CodingSessionTests : IDisposable
         };
         using var session = new CodingSession(uds: fakeUds, backupManager: new BackupManager(_tempBackupDir));
 
-        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() =>
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
             session.DiscoverEcusAsync(cancellationToken: cancellation.Token));
     }
 
@@ -291,7 +291,7 @@ public class CodingSessionTests : IDisposable
         // Act & Assert
         // DME (0x12) is safety-locked in EcuCatalog
         var block = new CodingBlock(0x12, 0x3000, new byte[64]);
-        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => session.WriteBlockAsync(block));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => session.WriteBlockAsync(block));
     }
 
     [TestMethod]
@@ -307,7 +307,7 @@ public class CodingSessionTests : IDisposable
         // Do NOT apply checksum, block is invalid (CRC is 0x0000 instead of calculated)
 
         // Act & Assert
-        await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => session.WriteBlockAsync(block));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => session.WriteBlockAsync(block));
     }
 
     [TestMethod]

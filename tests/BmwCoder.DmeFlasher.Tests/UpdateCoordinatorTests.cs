@@ -9,7 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace BmwCoder.DmeFlasher.Tests;
 
 [TestClass]
-public sealed class UpdateCoordinatorTests
+public sealed partial class UpdateCoordinatorTests
 {
     [DataTestMethod]
     [DataRow(false)]
@@ -18,7 +18,7 @@ public sealed class UpdateCoordinatorTests
     {
         var fixture = CreateFixture(fullSoftware);
         await using var simulator = fixture.CreateSimulator();
-        var (result, journal) = await RunAsync(simulator, fixture, isolatedBench: fullSoftware);
+        var (result, journal) = await RunAsync(simulator, fixture);
 
         Assert.AreEqual("complete", result.Status);
         Assert.AreEqual(journal, result.Operation);
@@ -276,12 +276,11 @@ public sealed class UpdateCoordinatorTests
         CollectionAssert.AreEqual(new[] { "install" }, simulator.Events.ToArray());
     }
 
-    [DataTestMethod]
-    [DataRow(false, "measured_voltage_unconfirmed")]
-    [DataRow(true, "bootloader_requires_isolated_bench")]
-    public async Task BlockedPreflightNeverCallsInstallerOrChangesModes(bool fullSoftware, string blocker)
+    [TestMethod]
+    public async Task BlockedPreflightNeverCallsInstallerOrChangesModes()
     {
-        var fixture = CreateFixture(fullSoftware);
+        const string blocker = "measured_voltage_unconfirmed";
+        var fixture = CreateFixture(false);
         await using var simulator = fixture.CreateSimulator();
         simulator.Voltage = null;
         var (result, journal) = await RunAsync(simulator, fixture);
@@ -294,7 +293,7 @@ public sealed class UpdateCoordinatorTests
     }
 
     private static async Task<(UpdateResult Result, OperationReport? Journal)> RunAsync(UpdateSimulator simulator, Fixture fixture,
-        bool isolatedBench = false, bool replaceBackup = false, CancellationToken token = default)
+        bool replaceBackup = false, CancellationToken token = default)
     {
         var directory = Directory.CreateTempSubdirectory("dme-coordinator-");
         try
@@ -303,7 +302,7 @@ public sealed class UpdateCoordinatorTests
             string journal = Path.Combine(directory.FullName, "operation.json");
             string backup = Path.Combine(directory.FullName, "coding.ncd");
             var request = new UpdateRequest(Guid.NewGuid(), fixture.Approval, fixture.Packages, simulator.Profile,
-                10, isolatedBench, journal, backup);
+                10, journal, backup);
             byte[] key = RandomNumberGenerator.GetBytes(CodingBackup.KeySize);
             if (replaceBackup)
             {
@@ -320,7 +319,7 @@ public sealed class UpdateCoordinatorTests
                     Assert.AreNotEqual(authenticatedDigest, saved.CodingBackupSha256);
                 else
                     Assert.AreEqual(authenticatedDigest, saved.CodingBackupSha256);
-                await Assert.ThrowsExceptionAsync<InvalidOperationException>(() => simulator.Coordinator.RunAsync(request, key));
+                await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => simulator.Coordinator.RunAsync(request, key));
             }
             return (result, saved);
         }

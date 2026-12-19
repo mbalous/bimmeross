@@ -37,17 +37,6 @@ public interface ICodingSignatureGenerator
         string? keyBootloaderId = null);
 }
 
-/// <summary>Placeholder coding signature generator; production signing is not yet implemented.</summary>
-public sealed class UnimplementedCodingSignatureGenerator : ICodingSignatureGenerator
-{
-    public byte[] GenerateSignature(
-        string activeBootloaderId,
-        ReadOnlySpan<byte> did3300,
-        ReadOnlySpan<byte> did3320,
-        ReadOnlySpan<byte> did3350,
-        string? keyBootloaderId = null) =>
-        throw new NotSupportedException("Production coding signature generation (U34) is not implemented.");
-}
 
 /// <summary>Label-to-binary format parsers used by captured signature tests (port of helpers in <c>generate_coding_signature.py</c>).</summary>
 public static partial class CodingSignatureLabels

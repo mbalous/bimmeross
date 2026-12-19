@@ -35,9 +35,8 @@ meanings are inferred, see `docs\F8X_VARIANT_MATRIX.md` for the current DSC/GHAS
 
 ## Run the TUI
 
-Build the `.slnx` solution with .NET SDK 9 or newer (SDK 10 is verified). Projects
-target .NET 8; the .NET 8 runtime is required for framework-dependent executables.
-Terminal.Gui is pinned to 1.19.0 to retain the existing .NET 8 target.
+Build the `.slnx` solution with .NET SDK 10. Projects target .NET 10; the .NET 10
+runtime is required for framework-dependent executables.
 A JDK with `javac --release 8` support (JDK 17 or newer recommended) must be on PATH
 when building the TUI/CLI to compile our own helper. Published packages include
 that helper; using it requires an explicitly configured **64-bit Java 8** runtime,
@@ -228,6 +227,115 @@ target-specific bench/vehicle evidence are required before enabling FDL writes.
 
 The JSON CLI remains available alongside the TUI. The release package contains
 no proprietary BMW components.
+
+### MEVD17.2.G diagnostics and package inspection (development preview)
+
+See the [capture implementation checklist](src/BmwCoder.DmeFlasher/CAPTURE_CHECKLIST.md)
+for the audited first-flash request ledger and the status of each operation.
+
+`BmwCoder.DmeFlasher` adds read-only DME inventory and coding backups, diagnostic
+readiness queries, and offline package checks. The CLI uses the `bmwcoder/1`
+JSON envelope. Package and backup verification commands do not connect to a car.
+
+```text
+bmwcoder dme inventory --host 169.254.16.17
+bmwcoder dme development-info --host 169.254.16.17
+bmwcoder dme readiness --host 169.254.16.17 --minutes 10 --programming-status initial
+bmwcoder dme package inspect --xml package.xml --bin package.bin
+bmwcoder dme package compare --xml base.xml --bin base.bin --candidate-xml next.xml --candidate-bin next.bin
+bmwcoder dme coding backup --host 169.254.16.17 --out backup.bin --key-file backup.key
+bmwcoder dme coding verify --file backup.bin --key-file backup.key
+bmwcoder dme operation report --file operation.json
+bmwcoder dme capabilities
+```
+
+- The readiness routines use the layouts documented in Bosch `6MC2DL0B;0`,
+  PDF pp. 842–844. A power approval isn't a measured voltage; readiness is
+  `incomplete` when voltage is unavailable and `blocked` when the ECU reports
+  a blocker. Both return exit code 1 with results in JSON. No readiness query
+  automatically changes the diagnostic session.
+- The package checks cover the archived S55 BTLD/PST/DST geometries. They
+  verify mapped ranges, filler and descriptor identity, and report content
+  hashes and expected transfer counts. They don't establish authenticity or
+  compatibility with a vehicle.
+- Coding backups require the observed 45-byte coding block, a matching CAFD
+  and VIN stamp, and a 32-byte raw encryption key kept separately from the
+  backup. The command doesn't overwrite a previous backup. Verification
+  checks file integrity and structure; it doesn't qualify coding restoration.
+- The offline operation report reads journals created through the library and
+  reports firmware, coding, DME cleanup, and EKPS cleanup independently. It
+  reports historical observations, without claiming current vehicle state.
+- Live programming and production signing are pending. The library can
+  validate a signed qualification manifest, reconcile per-segment and firmware
+  verification evidence, and restore an intact backup through a supplied
+  authorized coding session. There is no production authorizer wired to the
+  CLI. The operation journal binds programming evidence to the exact manifest
+  digest and tracks coding and both mode exits independently.
+- The update coordinator has loopback coverage for calibration-only and full
+  software jobs. It saves and authenticates a coding backup before calling
+  the authorized installer, independently checks the post-reset inventory,
+  restores coding, verifies DME/EKPS mode exit, and reconnects for the final
+  check. The test installer exercises UDS erase, download, transfer exit,
+  verification, and reset using synthetic signed bytes, fictional routine IDs,
+  and virtual segment slots on a loopback-only endpoint. Tests cover negotiated
+  block limits and counter rollover, response deadlines, interrupted transfer,
+  rejected verification or coding, individual cleanup failures, and stale or
+  changed identity evidence. This installer is part of the test project only.
+
+#### `dmeflasher` command line and tab completion
+
+`tools/DmeFlasher.Cli` builds `dmeflasher`, a [System.CommandLine](https://www.nuget.org/packages/System.CommandLine)
+front end for the same DME commands as `bmwcoder dme ...` (without the `dme` prefix):
+
+```bash
+dotnet build tools/DmeFlasher.Cli
+dmeflasher --help
+dmeflasher inventory --host 169.254.16.17
+dmeflasher package inspect --xml pkg.xml --bin pkg.bin
+```
+
+Parsing, help and option validation come from System.CommandLine. Execution, the `bmwcoder/1` JSON envelope
+and the handler error codes are the existing ones. Usage errors are printed as a `USAGE` JSON envelope on
+stderr with exit code 2.
+
+Tab completion uses [dotnet-suggest](https://www.nuget.org/packages/dotnet-suggest), which asks the app for
+completions through the `[suggest]` directive. It completes commands, option names and fixed choices such as
+`--programming-status` and `--level`. `scripts/setup-dotnet-suggest.sh` shows the steps without changing
+anything; `--apply` installs the global tool and registers the built executable. Add the shell hook to your own
+profile (`eval "$(dotnet-suggest script bash)"`, or `zsh` / `powershell`). Re-register after publishing to a new path.
+
+#### MEVD17.2.G maintenance
+
+`bmwcoder dme help` lists the nine standalone `dme maintenance` actions.
+Each invocation requires an explicitly selected gateway, a local profile,
+a new journal path, and `--confirm` with the exact action name. These are
+individual service operations; they do not initiate an unlock or a flash.
+
+The profile is JSON with `expected_vin` and `targets`. Each target has a
+hexadecimal `address`, the exact ordered `inventory` of eight-byte SGBM entries
+as hex strings (including any empty slots), and optional `readbacks`. Specify
+`readbacks.energy_mode`, `operating_mode`, `dtc_logging`, or `communication`
+as JSON integer DIDs only when the target's independent state reading and
+encoding are qualified. The journal keeps a positive response and an
+independent verification distinct. With no verified readback an operation can
+remain `recovery_required` even if the ECU accepted it. Do not copy DID values
+from an unrelated controller. The profile includes the DME and, for functional
+clearing, every expected responder; missing replies remain unresolved.
+
+- `energy-mode`: setting `00`–`03`; `operating-mode`: `00`–`0F`. A nonzero
+  energy mode can inhibit engine starting and persists across resets.
+- `dtc-logging`: `01` enables and `02` disables logging. `communication`:
+  `00` restores and `01` restricts normal traffic; use only on an isolated
+  stationary bench, acknowledged with `--bench yes`.
+- `fingerprint` requires an authorized 13-byte `--fingerprint-file`.
+  `vin` only writes the VIN already verified on both the gateway and DME.
+  Both operations remain subject to ECU authorization. `reset` reconnects
+  and reads back the DME identity, software and session.
+- `clear-faults` and `clear-secondary-faults` separately preserve pre-clear
+  diagnostics, send one functional request, and report each ECU's result.
+
+No live hardware was used in automated tests. The loopback fixtures exercise
+request validation and status handling; they are not qualification profiles.
 
 ## Hardware & Network Setup
 

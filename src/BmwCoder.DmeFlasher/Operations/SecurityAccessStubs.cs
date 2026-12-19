@@ -49,13 +49,6 @@ public interface ISecurityResponseGenerator
     byte[] GenerateResponse(string activeBootloaderId, ReadOnlySpan<byte> seed, string? keyBootloaderId = null);
 }
 
-/// <summary>Placeholder SecurityAccess response generator; production signing is not yet implemented.</summary>
-public sealed class UnimplementedSecurityResponseGenerator : ISecurityResponseGenerator
-{
-    public byte[] GenerateResponse(string activeBootloaderId, ReadOnlySpan<byte> seed, string? keyBootloaderId = null) =>
-        throw new NotSupportedException("Production SecurityAccess response generation (U23) is not implemented.");
-}
-
 /// <summary>Obtains authorized access to the programming session on the same owned connection.</summary>
 public interface IProgrammingSessionAuthorization
 {
@@ -101,27 +94,49 @@ public sealed class SecurityAccessClient(IUdsClient uds, ISecurityAccessKeyProvi
     }
 }
 
-/// <summary>Placeholder key provider; production authorization material is intentionally excluded.</summary>
-public sealed class UnimplementedSecurityAccessKeyProvider : ISecurityAccessKeyProvider
+/// <summary>
+/// Computes SecurityAccess (0x27) keys from an authentication-key XML database (U23), for a bootloader
+/// identity determined by the caller (for example, from the DME's <c>F101</c> SVK <c>btld</c> entry).
+/// </summary>
+public sealed class XmlSecurityAccessKeyProvider : ISecurityAccessKeyProvider
 {
+    private readonly ISecurityResponseGenerator _generator;
+    private readonly string _activeBootloaderId;
+    private readonly string? _keyBootloaderId;
+
+    public XmlSecurityAccessKeyProvider(string xmlPath, string activeBootloaderId, string? keyBootloaderId = null)
+        : this(new XmlSecurityResponseGenerator(xmlPath), activeBootloaderId, keyBootloaderId)
+    {
+    }
+
+    public XmlSecurityAccessKeyProvider(ISecurityResponseGenerator generator, string activeBootloaderId,
+        string? keyBootloaderId = null)
+    {
+        _generator = generator ?? throw new ArgumentNullException(nameof(generator));
+        _activeBootloaderId = activeBootloaderId ?? throw new ArgumentNullException(nameof(activeBootloaderId));
+        _keyBootloaderId = keyBootloaderId;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// <paramref name="level"/> only selects which seed subfunction the ECU issued; the response itself
+    /// depends solely on the bootloader identity and seed, so it is not otherwise consulted here.
+    /// </remarks>
     public Task<byte[]> ComputeKeyAsync(SecurityAccessLevel level, ReadOnlyMemory<byte> seed,
         CancellationToken cancellationToken) =>
-        throw new NotSupportedException(
-            $"Production SecurityAccess (0x27 0x{(byte)level:X2}) key generation is not implemented.");
+        Task.FromResult(_generator.GenerateResponse(_activeBootloaderId, seed.Span, _keyBootloaderId));
 }
 
-/// <summary>Placeholder programming-session authorizer (U23: 27 11/12).</summary>
-public sealed class StubProgrammingSessionAuthorization : IProgrammingSessionAuthorization
+/// <summary>Authorizes the programming session (27 11/12) via a standard UDS SecurityAccess exchange.</summary>
+public sealed class SecurityAccessProgrammingAuthorization(SecurityAccessClient client) : IProgrammingSessionAuthorization
 {
     public Task AuthorizeAsync(CancellationToken cancellationToken) =>
-        throw new NotSupportedException(
-            "Production programming session authorization (U23: 27 11/12) is not implemented.");
+        client.UnlockAsync(SecurityAccessLevel.Programming, cancellationToken);
 }
 
-/// <summary>Placeholder coding-session authorizer (U23: 27 01/02).</summary>
-public sealed class StubCodingSessionAuthorization : ICodingSessionAuthorization
+/// <summary>Authorizes the coding session (27 01/02) via a standard UDS SecurityAccess exchange.</summary>
+public sealed class SecurityAccessCodingAuthorization(SecurityAccessClient client) : ICodingSessionAuthorization
 {
     public Task AuthorizeAsync(CancellationToken cancellationToken) =>
-        throw new NotSupportedException(
-            "Production coding session authorization (U23: 27 01/02) is not implemented.");
+        client.UnlockAsync(SecurityAccessLevel.Coding, cancellationToken);
 }

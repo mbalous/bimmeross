@@ -13,6 +13,7 @@ public class MockHsfzConnection : IHsfzConnection
 {
     private readonly Queue<HsfzFrame> _responseQueue = new();
     public List<HsfzFrame> SentFrames { get; } = new();
+    public Action<HsfzFrame>? RequestSent { get; set; }
 
     public bool IsConnected { get; set; } = true;
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(5);
@@ -32,6 +33,7 @@ public class MockHsfzConnection : IHsfzConnection
         Func<HsfzFrame, bool>? acceptResponse = null)
     {
         SentFrames.Add(request);
+        RequestSent?.Invoke(request);
 
         while (_responseQueue.Count > 0)
         {
@@ -95,7 +97,7 @@ public class UdsClientTests
         mockConn.EnqueueResponse(new HsfzFrame(0xF4, pdu, sourceAddress: 0x40));
 
         // Act & Assert
-        var ex = await Assert.ThrowsExceptionAsync<UdsNegativeResponseException>(async () =>
+        var ex = await Assert.ThrowsExactlyAsync<UdsNegativeResponseException>(async () =>
         {
             await client.WriteDataByIdentifierAsync(0x40, 0x3000, new byte[] { 0x01, 0x02 });
         });
@@ -114,7 +116,7 @@ public class UdsClientTests
         using var connection = new MockHsfzConnection();
         connection.EnqueueResponse(new HsfzFrame(0xF4, Convert.FromHexString(response), 0x10));
         using var client = new UdsClient(connection);
-        await Assert.ThrowsExceptionAsync<FormatException>(() => client.ReadDataByIdentifierAsync(0x10, 0xF190));
+        await Assert.ThrowsExactlyAsync<FormatException>(() => client.ReadDataByIdentifierAsync(0x10, 0xF190));
     }
 
     [TestMethod]
@@ -152,9 +154,14 @@ public class UdsClientTests
     [TestMethod]
     public async Task KeepAlive_DispatchesTesterPresentPeriodically()
     {
-        // Arrange
         var mockConn = new MockHsfzConnection();
-        var client = new UdsClient(mockConn);
+        using var client = new UdsClient(mockConn);
+        var observed = new TaskCompletionSource<HsfzFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+        mockConn.RequestSent = request =>
+        {
+            if (mockConn.SentFrames.Count == 2)
+                observed.TrySetResult(request);
+        };
 
         // Enqueue several positive responses for TesterPresent (7E 00)
         for (int i = 0; i < 5; i++)
@@ -162,14 +169,11 @@ public class UdsClientTests
             mockConn.EnqueueResponse(new HsfzFrame(0xF4, new byte[] { 0x7E, 0x00 }, sourceAddress: 0x40));
         }
 
-        // Act
         client.StartKeepAlive(0x40, interval: TimeSpan.FromMilliseconds(50));
-        await Task.Delay(180);
+        var frame = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         client.StopKeepAlive();
 
-        // Assert
-        Assert.IsTrue(mockConn.SentFrames.Count >= 2, $"Expected at least 2 keepalive frames, got {mockConn.SentFrames.Count}");
-        Assert.AreEqual(0x40, mockConn.SentFrames[0].TargetAddress);
-        CollectionAssert.AreEqual(new byte[] { 0x3E, 0x00 }, mockConn.SentFrames[0].Payload);
+        Assert.AreEqual(0x40, frame.TargetAddress);
+        CollectionAssert.AreEqual(new byte[] { 0x3E, 0x00 }, frame.Payload);
     }
 }

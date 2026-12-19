@@ -9,12 +9,17 @@ namespace BmwCoder.DmeFlasher.Operations;
 /// Generates MEVD17.2.G UDS <c>SecurityAccess</c> (<c>0x27</c>) send-key payloads from an
 /// authentication-key XML database (port of <c>generate_security_response.py</c>).
 /// </summary>
-public sealed partial class XmlSecurityResponseGenerator(string xmlPath) : ISecurityResponseGenerator
+public sealed partial class XmlSecurityResponseGenerator : ISecurityResponseGenerator
 {
     private static readonly byte[] AuthXmlAesKey = Convert.FromHexString("C26E0E82B5D42F15715C3701EF46EB0E");
     private static readonly byte[] ZeroIv = new byte[16];
 
-    private readonly string _xmlPath = xmlPath ?? throw new ArgumentNullException(nameof(xmlPath));
+    private readonly string _xmlPath;
+
+    public XmlSecurityResponseGenerator(string xmlPath)
+    {
+        _xmlPath = xmlPath ?? throw new ArgumentNullException(nameof(xmlPath));
+    }
 
     /// <inheritdoc />
     public byte[] GenerateResponse(string activeBootloaderId, ReadOnlySpan<byte> seed, string? keyBootloaderId = null)

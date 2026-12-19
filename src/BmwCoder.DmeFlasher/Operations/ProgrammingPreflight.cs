@@ -65,7 +65,7 @@ public sealed class ApprovedUpdateProfile
     }
 
     public PreflightResult Check(DmeInventory vehicle, IReadOnlyList<SweLayout> packages, ReadinessReport readiness,
-        VoltageReading? voltage, VerifiedCodingBackup? backup, string observedVin, DateTimeOffset now, bool isolatedBench)
+        VoltageReading? voltage, VerifiedCodingBackup? backup, string observedVin, DateTimeOffset now)
     {
         var issues = new List<string>();
         if (vehicle.Svk.Value is not { State: 1 } svk || !svk.Entries.SequenceEqual(_profile.SourceInventory))
@@ -75,22 +75,26 @@ public sealed class ApprovedUpdateProfile
             issues.Add("preconditions_unconfirmed");
         if (readiness.Power.Value?.Assessment != "ok" || readiness.Power.Status != "ok" || !Fresh(readiness.Power.ObservedAt, now))
             issues.Add("power_approval_missing");
-        if (voltage == null || voltage.Source != _profile.Voltage.Source || !Fresh(voltage.ObservedAt, now) ||
-            voltage.Volts < _profile.Voltage.Minimum || voltage.Volts > _profile.Voltage.Maximum)
+        if (!VoltageAcceptable(voltage, now))
             issues.Add("measured_voltage_unconfirmed");
 
         if (!MatchesApprovedPackages(packages))
             issues.Add("package_not_approved");
         try { _ = LayoutAudit.Calculate(packages); }
         catch (FormatException) { issues.Add("invalid_combined_layout"); }
-        if (packages.Any(package => package.Role == "btld") && !isolatedBench)
-            issues.Add("bootloader_requires_isolated_bench");
         if (backup == null || !backup.MatchesVehicle(observedVin) ||
             !_profile.SourceInventory.Contains(backup.Evidence.Cafd) || !_profile.DestinationInventory.Contains(backup.Evidence.Cafd))
             issues.Add("coding_backup_unconfirmed");
 
         return new PreflightResult(issues.Count == 0, issues.AsReadOnly());
     }
+
+    internal IReadOnlyList<SgbmId> SourceInventory => _profile.SourceInventory;
+    internal IReadOnlyList<SgbmId> DestinationInventory => _profile.DestinationInventory;
+
+    internal bool VoltageAcceptable(VoltageReading? voltage, DateTimeOffset now) =>
+        voltage != null && voltage.Source == _profile.Voltage.Source && Fresh(voltage.ObservedAt, now) &&
+        voltage.Volts >= _profile.Voltage.Minimum && voltage.Volts <= _profile.Voltage.Maximum;
 
     public bool MatchesFinalInventory(SoftwareVersionKey svk) =>
         svk.State == 1 && svk.Entries.SequenceEqual(_profile.DestinationInventory);

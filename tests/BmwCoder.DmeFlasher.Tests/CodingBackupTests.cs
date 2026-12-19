@@ -20,13 +20,13 @@ public sealed class CodingBackupTests
             Assert.AreEqual(emitted, CodingBackup.Verify(path, key));
             Assert.AreEqual(4, emitted.BlockCount);
             Assert.AreEqual("00000001", emitted.Cafd.Id);
-            Assert.ThrowsException<AuthenticationTagMismatchException>(() => CodingBackup.Verify(path, new byte[32]));
+            Assert.ThrowsExactly<AuthenticationTagMismatchException>(() => CodingBackup.Verify(path, new byte[32]));
 
             var bytes = File.ReadAllBytes(path);
             Assert.IsFalse(bytes.AsSpan().IndexOf("WBS00000000000001"u8) >= 0);
             bytes[^1] ^= 0xFF;
             File.WriteAllBytes(path, bytes);
-            Assert.ThrowsException<AuthenticationTagMismatchException>(() => CodingBackup.Verify(path, key));
+            Assert.ThrowsExactly<AuthenticationTagMismatchException>(() => CodingBackup.Verify(path, key));
         }
         finally
         {
@@ -43,7 +43,7 @@ public sealed class CodingBackupTests
         try
         {
             string path = Path.Combine(directory, "backup.bin");
-            await Assert.ThrowsExceptionAsync<FormatException>(() => CodingBackup.CreateAsync(path, new byte[32], (ecu, did, _) =>
+            await Assert.ThrowsExactlyAsync<FormatException>(() => CodingBackup.CreateAsync(path, new byte[32], (ecu, did, _) =>
                 Task.FromResult(did == brokenDid ? DiagnosticDecoder.Raw(ecu, did, new byte[7]) : Reading(ecu, did))));
             Assert.IsFalse(File.Exists(path));
             Assert.AreEqual(0, Directory.GetFiles(directory).Length);

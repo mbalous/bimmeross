@@ -41,18 +41,18 @@ public sealed class WorkspaceTests : IDisposable
         var fa = FaXmlDocument.Parse(Encoding.UTF8.GetBytes("<fa><option>123</option></fa>"));
         fa.ExportNewFile(path);
         fa.SetValue(0, "456");
-        Assert.ThrowsException<IOException>(() => fa.ExportNewFile(path));
+        Assert.ThrowsExactly<IOException>(() => fa.ExportNewFile(path));
         StringAssert.Contains(File.ReadAllText(path), "123");
-        Assert.ThrowsException<XmlException>(() => fa.SetValue(0, "\u0001"));
+        Assert.ThrowsExactly<XmlException>(() => fa.SetValue(0, "\u0001"));
     }
 
     [TestMethod]
     public void FaRejectsExternalEntitiesNonFaAndOversizedInput()
     {
-        Assert.ThrowsException<XmlException>(() => FaXmlDocument.Parse(Encoding.UTF8.GetBytes(
+        Assert.ThrowsExactly<XmlException>(() => FaXmlDocument.Parse(Encoding.UTF8.GetBytes(
             "<!DOCTYPE fa [<!ENTITY external SYSTEM 'file:///not-accessed'>]><fa>&external;</fa>")));
-        Assert.ThrowsException<FormatException>(() => FaXmlDocument.Parse(Encoding.UTF8.GetBytes("<configuration/>")));
-        Assert.ThrowsException<FormatException>(() => FaXmlDocument.Parse(new byte[FaXmlDocument.MaximumBytes + 1]));
+        Assert.ThrowsExactly<FormatException>(() => FaXmlDocument.Parse(Encoding.UTF8.GetBytes("<configuration/>")));
+        Assert.ThrowsExactly<FormatException>(() => FaXmlDocument.Parse(new byte[FaXmlDocument.MaximumBytes + 1]));
     }
 
     [TestMethod]
@@ -67,7 +67,7 @@ public sealed class WorkspaceTests : IDisposable
         string export = Path.Combine(_directory, "copy.ncd");
         coding.ExportNewFile(export);
         CollectionAssert.AreEqual(bytes, File.ReadAllBytes(export));
-        Assert.ThrowsException<IOException>(() => coding.ExportNewFile(source));
+        Assert.ThrowsExactly<IOException>(() => coding.ExportNewFile(source));
     }
 
     [TestMethod]
@@ -85,11 +85,11 @@ public sealed class WorkspaceTests : IDisposable
         string path = Path.Combine(_directory, "draft.bin");
         draft.ExportNewFile(path);
         Assert.AreEqual(0x12, File.ReadAllBytes(path)[31]);
-        Assert.ThrowsException<IOException>(() => draft.ExportNewFile(path));
+        Assert.ThrowsExactly<IOException>(() => draft.ExportNewFile(path));
         draft.Revert();
         Assert.AreEqual(0, draft.ChangedBytes);
-        Assert.ThrowsException<ArgumentOutOfRangeException>(() => draft.SetByte(32, 0));
-        Assert.ThrowsException<InvalidOperationException>(() => new RawBlockDraft(0x10, 0xF190, source).ApplyChecksum());
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => draft.SetByte(32, 0));
+        Assert.ThrowsExactly<InvalidOperationException>(() => new RawBlockDraft(0x10, 0xF190, source).ApplyChecksum());
     }
 
     [TestMethod]
@@ -116,7 +116,7 @@ public sealed class WorkspaceTests : IDisposable
         report = BackupInspector.Inspect(_directory);
         StringAssert.Contains(report.Problems.Single(), "Invalid snapshot filename");
         File.WriteAllText(manifestPath, "{corrupt");
-        Assert.ThrowsException<JsonException>(() => BackupInspector.Inspect(_directory));
+        Assert.ThrowsExactly<JsonException>(() => BackupInspector.Inspect(_directory));
         Assert.AreEqual("{corrupt", File.ReadAllText(manifestPath));
     }
 
@@ -133,11 +133,11 @@ public sealed class WorkspaceTests : IDisposable
         CollectionAssert.AreEqual(new[] { "FTEST" }, report.Series);
         Assert.IsFalse(report.PsdzRuntimePresent);
         StringAssert.Contains(report.ToString(), "unavailable");
-        Assert.ThrowsException<DirectoryNotFoundException>(() =>
+        Assert.ThrowsExactly<DirectoryNotFoundException>(() =>
             LocalInstallation.Inspect(Path.Combine(_directory, "missing"), "", ""));
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        Assert.ThrowsException<OperationCanceledException>(() => LocalInstallation.Inspect(_directory, "", "", cts.Token));
+        Assert.ThrowsExactly<OperationCanceledException>(() => LocalInstallation.Inspect(_directory, "", "", cts.Token));
     }
 
     [TestMethod]
@@ -159,7 +159,7 @@ public sealed class WorkspaceTests : IDisposable
         Assert.AreEqual(2, report.Messages.Count(m => m.Contains("synthetic-1.2")));
         StringAssert.Contains(report.ToString(), "not execution-validated");
         File.WriteAllText(Path.Combine(jars, "psdz-api.jar"), "not a zip file");
-        Assert.ThrowsException<InvalidDataException>(() => LocalInstallation.Inspect("", _directory, ""));
+        Assert.ThrowsExactly<InvalidDataException>(() => LocalInstallation.Inspect("", _directory, ""));
     }
 
     [TestMethod]
@@ -167,9 +167,9 @@ public sealed class WorkspaceTests : IDisposable
     {
         string path = Path.Combine(_directory, "settings.json");
         File.WriteAllText(path, "{broken");
-        Assert.ThrowsException<JsonException>(() => AppSettings.LoadFrom(path));
+        Assert.ThrowsExactly<JsonException>(() => AppSettings.LoadFrom(path));
         File.WriteAllText(path, "{\"Port\":0}");
-        Assert.ThrowsException<FormatException>(() => AppSettings.LoadFrom(path));
+        Assert.ThrowsExactly<FormatException>(() => AppSettings.LoadFrom(path));
         File.WriteAllText(path, "{\"future_setting\":{\"preserve\":true}}");
         var compatible = AppSettings.LoadFrom(path);
         compatible.SaveTo(path);

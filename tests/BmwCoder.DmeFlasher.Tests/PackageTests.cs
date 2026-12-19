@@ -25,7 +25,7 @@ public sealed class PackageTests
         CollectionAssert.AreEqual(new long[] { 17, 836, 129 },
             layouts.Select(layout => LayoutAudit.Calculate([layout]).ExpectedBlocks).ToArray());
         Assert.AreEqual(audit.MappedBytes, LayoutAudit.Calculate(layouts, messageLimit: 3).ExpectedBlocks);
-        Assert.ThrowsException<FormatException>(() => LayoutAudit.Calculate([layouts[0], layouts[0]]));
+        Assert.ThrowsExactly<FormatException>(() => LayoutAudit.Calculate([layouts[0], layouts[0]]));
     }
 
     [TestMethod]
@@ -45,15 +45,15 @@ public sealed class PackageTests
     public void RejectsGapIntrusionDuplicateTargetOverlapAndIncompleteSourceCoverage()
     {
         var sample = Sample("btld", (0x80000000, 0xFC00), (0x8000FD00, 0x300));
-        Assert.ThrowsException<FormatException>(() => (sample with { Xml = sample.Xml.Replace("8000FBFF", "8000FC00") }).Read());
-        Assert.ThrowsException<FormatException>(() => (sample with { Xml = sample.Xml.Replace(
+        Assert.ThrowsExactly<FormatException>(() => (sample with { Xml = sample.Xml.Replace("8000FBFF", "8000FC00") }).Read());
+        Assert.ThrowsExactly<FormatException>(() => (sample with { Xml = sample.Xml.Replace(
             "<TARGET-START-ADDRESS>8000FD00", "<TARGET-START-ADDRESS>80000000") }).Read());
-        Assert.ThrowsException<FormatException>(() => (sample with { Xml = sample.Xml.Replace("0000FC00", "00000000") }).Read());
-        Assert.ThrowsException<FormatException>(() => (sample with { Bin = [.. sample.Bin, 0] }).Read());
-        Assert.ThrowsException<FormatException>(() => (sample with { Bin = sample.Bin[..^1] }).Read());
-        Assert.ThrowsException<FormatException>(() => (sample with { Xml = sample.Xml.Replace("UNCOMPRESSED", "COMPRESSED") }).Read());
+        Assert.ThrowsExactly<FormatException>(() => (sample with { Xml = sample.Xml.Replace("0000FC00", "00000000") }).Read());
+        Assert.ThrowsExactly<FormatException>(() => (sample with { Bin = [.. sample.Bin, 0] }).Read());
+        Assert.ThrowsExactly<FormatException>(() => (sample with { Bin = sample.Bin[..^1] }).Read());
+        Assert.ThrowsExactly<FormatException>(() => (sample with { Xml = sample.Xml.Replace("UNCOMPRESSED", "COMPRESSED") }).Read());
         sample.Bin[^0x300] = 0xff;
-        Assert.ThrowsException<FormatException>(() => sample.Read());
+        Assert.ThrowsExactly<FormatException>(() => sample.Read());
     }
 
     internal static Fixture Sample(string process, params (uint Start, int Length)[] ranges)

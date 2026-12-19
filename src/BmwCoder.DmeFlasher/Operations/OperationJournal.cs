@@ -11,9 +11,13 @@ public sealed record OperationEvidence(OperationOutcome Firmware, OperationOutco
 {
     public OperationOutcome? FinalVerification { get; init; }
 
+    /// <summary>Set only once a recovery attempt has started; null for operations that never needed one.</summary>
+    public OperationOutcome? Recovery { get; init; }
+
     public bool RequiresRecovery => Firmware != OperationOutcome.Confirmed || Coding != OperationOutcome.Confirmed ||
         DmeCleanup != OperationOutcome.Confirmed || EkpsCleanup != OperationOutcome.Confirmed ||
-        FinalVerification is OperationOutcome.Pending or OperationOutcome.Failed;
+        FinalVerification is OperationOutcome.Pending or OperationOutcome.Failed ||
+        Recovery is OperationOutcome.Pending or OperationOutcome.Failed;
 }
 
 public sealed record OperationReport(Guid OperationId, Guid VehicleReference, string PackageSha256, long Revision,
@@ -60,6 +64,9 @@ public static class OperationJournal
 
     internal static OperationReport RecordFinalVerification(string path, OperationReport prior, OperationOutcome outcome) =>
         Update(path, prior, evidence => evidence with { FinalVerification = outcome });
+
+    internal static OperationReport RecordRecovery(string path, OperationReport prior, OperationOutcome outcome) =>
+        Update(path, prior, evidence => evidence with { Recovery = outcome });
 
     public static OperationReport RecordCleanup(string path, OperationReport prior, CleanupModule module, OperationOutcome outcome) =>
         Update(path, prior, evidence => module switch
@@ -121,6 +128,7 @@ public static class OperationJournal
             !Enum.IsDefined(record.Evidence.Coding) || !Enum.IsDefined(record.Evidence.DmeCleanup) ||
             !Enum.IsDefined(record.Evidence.EkpsCleanup) ||
             (record.Evidence.FinalVerification is { } final && !Enum.IsDefined(final)) ||
+            (record.Evidence.Recovery is { } recovery && !Enum.IsDefined(recovery)) ||
             (record.CodingBackupSha256 is { } digest && (digest.Length != 64 || !digest.All(Uri.IsHexDigit) ||
                 record.Evidence.FinalVerification == null)))
             throw new FormatException("Invalid operation journal identity or outcome.");
